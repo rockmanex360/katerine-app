@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model CompanyProfile {
+  id            String   @id @default(cuid())
+  name          String
+  tagline       String
+  description   String
+  benefits      Json
+  pricing       Json
+  address       Json
+  contact       Json
+  operatingDays String[]
+  leadTimeHours Int
+}
+
+model Testimonial {
+  id          String   @id @default(cuid())
+  authorName  String
+  authorRole  String
+  rating      Int
+  text        String
+  avatarUrl   String?
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         Role      @default(CUSTOMER)
+  companyId    String?
+  company      Company?  @relation(fields: [companyId], references: [id])
+  orders       Order[]
+  addresses    Address[]
+  createdAt    DateTime  @default(now())
+}
+
+model Company {
+  id        String    @id @default(cuid())
+  name      String
+  users     User[]
+  addresses Address[]
+  orders    Order[]
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  label      String
+  line1      String
+  city       String
+  postalCode String
+  lat        Float
+  lng        Float
+  isDefault  Boolean  @default(false)
+  companyId  String?
+  company    Company? @relation(fields: [companyId], references: [id])
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+}
+
+model MenuItem {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  category    String
+  priceMinor  Int
+  imageUrl    String?
+  tags        String[]
+  isAvailable Boolean  @default(true)
+}
+
+model Addon {
+  id          String  @id @default(cuid())
+  name        String
+  priceMinor  Int
+  category    String
+  isAvailable Boolean @default(true)
+}
+
+model BatchPreset {
+  id              String  @id @default(cuid())
+  label           String
+  workingDays     Int
+  discountPercent Float
+  minPacksPerSlot Int     @default(1)
+  orders          Order[]
+}
+
+model Holiday {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date
+  description String
+}
+
+model Order {
+  id                String         @id @default(cuid())
+  userId            String
+  user              User           @relation(fields: [userId], references: [id])
+  companyId         String?
+  company           Company?       @relation(fields: [companyId], references: [id])
+  mode              OrderMode
+  presetId          String?
+  preset            BatchPreset?   @relation(fields: [presetId], references: [id])
+  deliveryAddressId String
+  deliveryStart     String
+  deliveryEnd       String
+  status            OrderStatus    @default(PENDING_PAYMENT)
+  currency          String         @default("IDR")
+  subtotalMinor     Int
+  discountMinor     Int            @default(0)
+  totalMinor        Int
+  slots             DeliverySlot[]
+  createdAt         DateTime       @default(now())
+
+  @@index([userId])
+}
+
+model DeliverySlot {
+  id             String          @id @default(cuid())
+  orderId        String
+  order          Order           @relation(fields: [orderId], references: [id])
+  deliveryDate   DateTime
+  status         SlotStatus      @default(SCHEDULED)
+  isSkipped      Boolean         @default(false)
+  mealSelections MealSelection[]
+
+  @@index([orderId])
+}
+
+model MealSelection {
+  id                 String          @id @default(cuid())
+  slotId             String
+  slot               DeliverySlot    @relation(fields: [slotId], references: [id])
+  personLabel        String?
+  quantity           Int             @default(1)
+  menuItemId         String
+  menuItemPriceMinor Int
+  addons             SelectionAddon[]
+
+  @@index([slotId])
+}
+
+model SelectionAddon {
+  id              String        @id @default(cuid())
+  mealSelectionId String
+  mealSelection   MealSelection @relation(fields: [mealSelectionId], references: [id])
+  addonId         String
+  priceMinor      Int
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum OrderMode {
+  SUBSCRIPTION
+  BULK
+  CUSTOM
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum SlotStatus {
+  SCHEDULED
+  OUT_FOR_DELIVERY
+  DELIVERED
+}
