@@ -1,102 +1,146 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-plus-jakarta-sans), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-plus-jakarta-sans), system-ui, sans-serif;
   --font-mono: ui-monospace, Menlo, monospace;
 
   /* Surfaces */
-  --color-cream: #fdf9f3;
-  --color-cream-panel: #f7f2ea;
-  --color-cream-soft: #fbf8f2;
-  --color-cream-input: #fdfbf7;
-  --color-cream-tag: #f4f0e9;
-  --color-image-placeholder: #f1ebe0;
+  --color-canvas: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #efece6;
+  --color-surface-hover: #f3f1ec;
 
-  /* Ink (text) */
-  --color-ink: #2b2b2b;
-  --color-ink-soft: #5c5850;
-  --color-ink-muted: #8a857c;
-  --color-ink-faint: #9b968c;
-  --color-neutral-text: #6b665d;
+  /* Text */
+  --color-ink: #232625;
+  --color-ink-soft: #3f4643;
+  --color-ink-subtle: #545a57;
+  --color-ink-muted: #5e6461;
 
-  /* Ink borders (alpha), named by opacity */
-  --color-ink-14: rgba(43, 43, 43, 0.14);
-  --color-ink-12: rgba(43, 43, 43, 0.12);
-  --color-ink-10: rgba(43, 43, 43, 0.1);
-  --color-ink-08: rgba(43, 43, 43, 0.08);
-  --color-ink-07: rgba(43, 43, 43, 0.07);
-  --color-ink-06: rgba(43, 43, 43, 0.06);
-  --color-ink-16: rgba(43, 43, 43, 0.16);
+  /* Lines */
+  --color-line: #e6e3dc;
+  --color-line-strong: #d9d5cc;
+  --color-line-hover: #bdb8ae;
 
-  /* Sage (brand) */
-  --color-sage: #a8c5a0;
-  --color-sage-hover: #97b78e;
-  --color-sage-deep: #7fa476;
-  --color-sage-ink: #243b1f;
+  /* Brand green */
+  --color-brand: #1e3a2f;
+  --color-brand-hover: #2e5444;
+  --color-brand-tint: #e8efea;
+  --color-brand-tint-strong: #d3e0d8;
 
-  /* Greens */
-  --color-green-link: #5b7a52;
-  --color-green-link-hover: #41603a;
-  --color-green-text: #4a6b42;
-  --color-green-deep: #3f5f37;
-  --color-green-soft: #edf3ea;
-  --color-green-chip: #e5efe1;
-  --color-green-ghost: #f5f8f3;
+  /* Call to action */
+  --color-cta: #b5561b;
+  --color-cta-hover: #9a4614;
 
-  /* Amber / yellow */
-  --color-amber-badge-bg: #fbebdc;
-  --color-amber-badge-text: #8f5722;
-  --color-amber-chip-bg: #fbe6d4;
-  --color-amber-chip-text: #8f5722;
-  --color-yellow-note-bg: #faedce;
-  --color-yellow-note-text: #8f6a1d;
-  --color-star: #e39b4e;
+  /* Plans: dot, tint, readable text */
+  --color-plan-protein: #c85a28;
+  --color-plan-protein-tint: #fdf1eb;
+  --color-plan-protein-text: #8a3a15;
+  --color-plan-slimming: #5e8c61;
+  --color-plan-slimming-tint: #eef5ef;
+  --color-plan-slimming-text: #3a5e3d;
+  --color-plan-prenatal: #c9847e;
+  --color-plan-prenatal-tint: #faf0ef;
+  --color-plan-prenatal-text: #7a3e38;
+  --color-plan-everyday: #d99b26;
+  --color-plan-everyday-tint: #fef7e6;
+  --color-plan-everyday-text: #7a5410;
+  --color-plan-office: #1e3a2f;
+  --color-plan-office-tint: #eef1f5;
+  --color-plan-office-text: #334155;
 
-  /* Red */
-  --color-red-text: #a5443a;
-  --color-red-soft: #fbefec;
+  /* Feedback */
+  --color-danger: #a5443a;
+  --color-danger-tint: #fbefec;
 
-  /* Disabled / skip */
-  --color-disabled-bg: #e5e1d8;
-  --color-skip-bg: #f7f3ec;
-  --color-skip-chip-bg: #ede9e1;
-  --color-skip-chip-text: #a39c90;
+  /* Image placeholders */
+  --color-placeholder-clay: #ece6db;
+  --color-placeholder-mist: #e4e8e1;
+  --color-placeholder-sand: #eee3da;
+  --color-placeholder-fog: #e3e9e4;
+  --color-placeholder-oat: #ebe2d4;
+  --color-placeholder-linen: #e9e1d5;
+  --color-placeholder-text: #6b6458;
 
   /* Radii */
   --radius-pill: 999px;
-  --radius-2xl: 20px;
-  --radius-xl: 16px;
-  --radius-lg: 13px;
-  --radius-md: 12px;
-  --radius-sm: 10px;
-  --radius-xs: 8px;
+  --radius-card: 18px;
+  --radius-control: 12px;
+  --radius-field: 10px;
+  --radius-segment: 9px;
 
-  /* Shadows */
-  --shadow-card: 0 2px 12px rgba(43, 43, 43, 0.06);
-  --shadow-floating: 0 8px 28px rgba(43, 43, 43, 0.12);
-  --shadow-preset-selected: 0 4px 16px rgba(127, 164, 118, 0.18);
-  --shadow-hover: 0 4px 18px rgba(43, 43, 43, 0.1);
+  --shadow-raised: 0 1px 3px rgb(35 38 37 / 0.12);
+  --shadow-floating: 0 8px 28px rgb(35 38 37 / 0.12);
+
+  --ease-out-soft: cubic-bezier(0.23, 1, 0.32, 1);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-body {
-  background: var(--color-cream);
-  color: var(--color-ink);
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1 {
+    font-size: 1.875rem;
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    word-spacing: 0.06em;
+    font-variant-numeric: normal;
+  }
+
+  ::selection {
+    background: var(--color-brand-tint-strong);
+    color: var(--color-brand);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-brand);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* Tailwind v4 preflight leaves <button> at the browser default cursor. */
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--color-brand);
+  }
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-sage);
-  outline-offset: 1px;
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  word-spacing: 0.06em;
+  font-variant-numeric: normal;
 }
 
-/* Tailwind v4 preflight leaves <button> at the browser default (arrow) cursor,
-   unlike <a>, which is always a pointer — align the two everywhere. */
-button:not(:disabled) {
-  cursor: pointer;
-}
-
-input[type="checkbox"] {
-  accent-color: var(--color-sage-deep);
+/* Pressable controls: exact properties, ease-out, quick press feedback. */
+@utility press {
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out-soft);
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -107,5 +151,8 @@ input[type="checkbox"] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .press:active {
+    transform: none !important;
   }
 }

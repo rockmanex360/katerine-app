@@ -2,22 +2,25 @@ import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "@/lib/cx";
 
-type Variant = "primary" | "secondary";
+type Variant = "primary" | "secondary" | "brand" | "ghost";
 type Size = "hero" | "header" | "form" | "md";
 
 const base =
-  "inline-flex items-center justify-center gap-2 font-bold transition-colors disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-ink-faint disabled:border-transparent";
+  "press inline-flex items-center justify-center gap-2 rounded-pill font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-sunken disabled:text-ink-muted";
 
 const variantClasses: Record<Variant, string> = {
-  primary: "bg-sage text-sage-ink hover:bg-sage-hover",
-  secondary: "bg-white text-ink font-semibold border border-ink-14 hover:border-sage",
+  primary: "bg-cta text-white hover:bg-cta-hover",
+  secondary:
+    "border border-line-strong bg-surface text-ink hover:border-line-hover hover:bg-surface-hover",
+  brand: "bg-brand text-canvas hover:bg-brand-hover",
+  ghost: "text-ink-soft hover:bg-surface-hover",
 };
 
 const sizeClasses: Record<Size, string> = {
-  hero: "rounded-lg px-[30px] py-4 text-[15.5px]",
-  header: "rounded-md px-5 py-[11px] text-[13.5px]",
-  form: "w-full rounded-md px-5 py-[15px] text-[15px]",
-  md: "rounded-md px-5 py-2.5 text-sm",
+  hero: "min-h-[52px] px-8 py-3.5 text-[15px]",
+  header: "min-h-11 px-6 py-2.5 text-[14.5px]",
+  form: "min-h-[46px] w-full px-6 py-3 text-[15px]",
+  md: "min-h-11 px-5 py-2.5 text-sm",
 };
 
 export function buttonClasses(variant: Variant = "primary", size: Size = "md", className = "") {

@@ -1,5 +1,5 @@
 import { Card } from "@/components/ui/Card";
-import { Eyebrow } from "@/components/ui/Eyebrow";
+import { Label } from "@/components/ui/Label";
 import { formatCurrency, formatMonoDate } from "@/lib/format";
 import type { Address, Addon, MenuItem, Order } from "@/lib/types";
 
@@ -32,7 +32,7 @@ export function ReviewCard({ order, address, menuById, addonById }: ReviewCardPr
         }, 0);
 
         return (
-          <div key={slot.id} className="border-t border-ink-06 py-[11px]">
+          <div key={slot.id} className="border-t border-line py-[11px]">
             <div className="flex items-center gap-3">
               <span className="w-[86px] shrink-0 font-mono text-xs text-ink-muted">
                 {formatMonoDate(slot.deliveryDate)}
@@ -40,7 +40,7 @@ export function ReviewCard({ order, address, menuById, addonById }: ReviewCardPr
               <span className="flex-1 text-[13.5px] font-bold text-ink">
                 {mealCount} meal{mealCount === 1 ? "" : "s"}
               </span>
-              <span className="text-[13.5px] font-bold text-ink">{formatCurrency(lineTotal)}</span>
+              <span className="tabular-nums text-[13.5px] font-bold text-ink">{formatCurrency(lineTotal)}</span>
             </div>
             <div className="mt-1.5 flex flex-col gap-0.5 pl-[98px]">
               {slot.mealSelections.map((m) => {
@@ -62,10 +62,10 @@ export function ReviewCard({ order, address, menuById, addonById }: ReviewCardPr
         );
       })}
 
-      <div className="mt-3 flex flex-col gap-1 rounded-md bg-cream-panel px-4 py-3.5">
-        <Eyebrow>
-          Deliver To · {order.deliveryStart}–{order.deliveryEnd}
-        </Eyebrow>
+      <div className="mt-3 flex flex-col gap-1 rounded-control bg-surface-sunken px-4 py-3.5">
+        <Label>
+          Deliver to · {order.deliveryStart}–{order.deliveryEnd}
+        </Label>
         <p className="text-[13.5px] font-semibold text-ink">
           {address ? `${address.label} — ${address.line1}` : "—"}
         </p>

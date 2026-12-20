@@ -34,7 +34,7 @@ export function SlotCard({ slot, slotIndex, mains, addons }: SlotCardProps) {
         <DateChip date={slot.deliveryDate} />
         <div className="flex items-center gap-3 sm:hidden">
           <div className="text-right">
-            <p className="text-[15.5px] font-extrabold text-ink">{formatCurrency(dayTotal)}</p>
+            <p className="tabular-nums text-[15.5px] font-extrabold text-ink">{formatCurrency(dayTotal)}</p>
             <p className="text-[11.5px] text-ink-muted">
               {slot.selections.length} meal{slot.selections.length === 1 ? "" : "s"}
             </p>
@@ -56,7 +56,7 @@ export function SlotCard({ slot, slotIndex, mains, addons }: SlotCardProps) {
         <button
           type="button"
           onClick={() => addPerson(slotIndex, mains)}
-          className="w-fit rounded-sm border-[1.5px] border-dashed border-ink-16 px-3 py-2 text-[12.5px] font-bold text-green-link hover:border-sage hover:bg-green-ghost"
+          className="w-fit rounded-field border-[1.5px] border-dashed border-line-strong px-3 py-2 text-[12.5px] font-bold text-brand hover:border-brand hover:bg-brand-tint"
         >
           + Add person
         </button>
@@ -64,7 +64,7 @@ export function SlotCard({ slot, slotIndex, mains, addons }: SlotCardProps) {
 
       <div className="flex items-center justify-between gap-3 sm:w-[112px] sm:shrink-0 sm:flex-col sm:items-end sm:justify-between sm:text-right">
         <div className="hidden sm:block">
-          <p className="text-[15.5px] font-extrabold text-ink">{formatCurrency(dayTotal)}</p>
+          <p className="tabular-nums text-[15.5px] font-extrabold text-ink">{formatCurrency(dayTotal)}</p>
           <p className="text-[11.5px] text-ink-muted">
             {slot.selections.length} meal{slot.selections.length === 1 ? "" : "s"}
           </p>
@@ -72,7 +72,7 @@ export function SlotCard({ slot, slotIndex, mains, addons }: SlotCardProps) {
         <button
           type="button"
           onClick={() => toggleSkip(slotIndex)}
-          className="w-full rounded-pill border border-ink-14 px-3 py-1.5 text-[11.5px] font-semibold text-ink hover:border-red-text hover:text-red-text sm:w-auto"
+          className="w-full rounded-pill border border-line-strong px-3 py-1.5 text-[11.5px] font-semibold text-ink hover:border-danger hover:text-danger sm:w-auto"
         >
           Skip this day
         </button>

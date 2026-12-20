@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -71,7 +72,7 @@ export function OrderSummary({
     <Card className="flex flex-col gap-[18px] px-[26px] pt-[26px] pb-7 lg:sticky lg:top-[90px]">
       <h2 className="text-lg font-extrabold text-ink">Order summary</h2>
 
-      <div className="flex items-center justify-between gap-3 rounded-md bg-cream-panel px-4 py-3">
+      <div className="flex items-center justify-between gap-3 rounded-control bg-surface-sunken px-4 py-3">
         <div>
           <p className="text-[13.5px] font-bold text-ink">{presetLabel}</p>
           <p className="text-xs text-ink-muted">
@@ -80,7 +81,7 @@ export function OrderSummary({
               : `${estimate.activeSlotCount} of ${totalDays} days · ${estimate.mealCount} meals`}
           </p>
         </div>
-        <span className="rounded-pill bg-amber-badge-bg px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-amber-badge-text">
+        <span className="rounded-pill bg-plan-protein-tint px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-plan-protein-text">
           {discountPercent}% off
         </span>
       </div>
@@ -92,7 +93,7 @@ export function OrderSummary({
             <select
               value={deliveryAddressId ?? ""}
               onChange={(e) => setDeliveryAddressId(e.target.value)}
-              className="w-full appearance-none rounded-sm border border-ink-10 bg-cream-panel py-2.5 pr-9 pl-3 text-[13.5px] font-semibold text-ink"
+              className="w-full appearance-none rounded-field border border-line bg-surface-sunken py-2.5 pr-9 pl-3 text-[13.5px] font-semibold text-ink"
             >
               {addresses.length === 0 && <option value="">No saved addresses yet</option>}
               {addresses.map((a) => (
@@ -101,29 +102,16 @@ export function OrderSummary({
                 </option>
               ))}
             </select>
-            <svg
-              className="pointer-events-none absolute top-1/2 right-3 h-3 w-3 -translate-y-1/2"
-              viewBox="0 0 12 12"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M2.5 4.5L6 8l3.5-3.5"
-                stroke="#6B665D"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="chevron" size={14} className="pointer-events-none absolute top-1/2 right-3 h-3 w-3 -translate-y-1/2 text-ink-muted" />
           </div>
         ) : (
-          <div className="rounded-sm border border-ink-10 bg-cream-panel px-3 py-2.5 text-[13.5px] font-semibold text-ink-faint">
+          <div className="rounded-field border border-line bg-surface-sunken px-3 py-2.5 text-[13.5px] font-semibold text-ink-muted">
             Sign in to choose an address
           </div>
         )}
         <p className="text-[11.5px] text-ink-muted">
           Manage saved addresses in{" "}
-          <Link href="/account/orders" className="font-semibold text-green-link hover:text-green-link-hover">
+          <Link href="/account/orders" className="font-semibold text-brand hover:text-brand-hover">
             My Orders
           </Link>
           .
@@ -139,7 +127,7 @@ export function OrderSummary({
               const [start, end] = e.target.value.split("-");
               setDeliveryWindow({ start, end });
             }}
-            className="w-full appearance-none rounded-sm border border-ink-10 bg-cream-panel py-2.5 pr-9 pl-3 text-[13.5px] font-semibold text-ink"
+            className="w-full appearance-none rounded-field border border-line bg-surface-sunken py-2.5 pr-9 pl-3 text-[13.5px] font-semibold text-ink"
           >
             {DELIVERY_WINDOWS.map((w) => (
               <option key={w.start} value={`${w.start}-${w.end}`}>
@@ -147,43 +135,30 @@ export function OrderSummary({
               </option>
             ))}
           </select>
-          <svg
-            className="pointer-events-none absolute top-1/2 right-3 h-3 w-3 -translate-y-1/2"
-            viewBox="0 0 12 12"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M2.5 4.5L6 8l3.5-3.5"
-              stroke="#6B665D"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Icon name="chevron" size={14} className="pointer-events-none absolute top-1/2 right-3 h-3 w-3 -translate-y-1/2 text-ink-muted" />
         </div>
       </div>
 
-      <div className="flex flex-col gap-[9px] border-t border-ink-08 pt-4 text-[13.5px]">
+      <div className="flex flex-col gap-[9px] border-t border-line pt-4 text-[13.5px]">
         <div className="flex justify-between">
           <span className="text-ink-soft">
             Subtotal · {mode === "BULK" ? `${bulkQuantity} packs` : `${estimate.mealCount} meals over ${estimate.activeSlotCount} days`}
           </span>
-          <span className="font-semibold text-ink">{formatCurrency(estimate.subtotalMinor)}</span>
+          <span className="tabular-nums font-semibold text-ink">{formatCurrency(estimate.subtotalMinor)}</span>
         </div>
         <div className="flex justify-between">
-          <span className="font-semibold text-green-text">Plan discount ({discountPercent}%)</span>
-          <span className="font-semibold text-green-text">−{formatCurrency(estimate.discountMinor)}</span>
+          <span className="font-semibold text-brand">Plan discount ({discountPercent}%)</span>
+          <span className="tabular-nums font-semibold text-brand">−{formatCurrency(estimate.discountMinor)}</span>
         </div>
         <div className="flex justify-between">
           <span className="text-ink-soft">Delivery</span>
           <span className="font-semibold text-ink">Free</span>
         </div>
-        <div className="flex items-baseline justify-between border-t border-ink-08 pt-3">
+        <div className="flex items-baseline justify-between border-t border-line pt-3">
           <span className="text-[15px] font-extrabold text-ink">Estimated total</span>
-          <span className="text-xl font-extrabold text-ink">{formatCurrency(estimate.totalMinor)}</span>
+          <span className="tabular-nums text-xl font-extrabold text-ink">{formatCurrency(estimate.totalMinor)}</span>
         </div>
-        <p className="text-[11px] text-ink-faint">
+        <p className="text-[11px] text-ink-muted">
           Estimate only — the final total is computed by the server at checkout.
         </p>
       </div>
@@ -194,15 +169,15 @@ export function OrderSummary({
         disabled={bulkBelowMin}
         onClick={handleReview}
       >
-        Review order →
+        Review order <Icon name="arrow-right" size={16} />
       </Button>
       {bulkBelowMin && (
-        <p className="-mt-2 text-center text-[11.5px] font-semibold text-red-text">
+        <p className="-mt-2 text-center text-[11.5px] font-semibold text-danger">
           Add {MIN_BULK_QUANTITY - bulkQuantity} more pack{MIN_BULK_QUANTITY - bulkQuantity === 1 ? "" : "s"} to
           continue.
         </p>
       )}
-      <p className="-mt-1 text-center text-[11.5px] text-ink-faint">
+      <p className="-mt-1 text-center text-[11.5px] text-ink-muted">
         You can still edit or skip any day until 6 pm the evening before.
       </p>
     </Card>

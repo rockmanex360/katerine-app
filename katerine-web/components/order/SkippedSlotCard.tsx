@@ -13,13 +13,13 @@ export function SkippedSlotCard({
   const toggleSkip = useOrderStore((s) => s.toggleSkip);
 
   return (
-    <div className="flex items-center gap-[18px] rounded-xl border border-ink-10 bg-skip-bg px-5 py-[18px] opacity-80">
+    <div className="flex items-center gap-[18px] rounded-card border border-line bg-surface-sunken px-5 py-[18px] opacity-80">
       <DateChip date={deliveryDate} skipped />
-      <p className="flex-1 text-sm font-semibold text-ink-faint">Skipped — no delivery this day</p>
+      <p className="flex-1 text-sm font-semibold text-ink-muted">Skipped — no delivery this day</p>
       <button
         type="button"
         onClick={() => toggleSkip(slotIndex)}
-        className="rounded-pill border border-sage px-3 py-1.5 text-[11.5px] font-semibold text-green-text hover:bg-green-soft"
+        className="rounded-pill border border-brand px-3 py-1.5 text-[11.5px] font-semibold text-brand hover:bg-brand-tint"
       >
         Restore day
       </button>

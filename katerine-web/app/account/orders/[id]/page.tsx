@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -81,20 +82,20 @@ export default function OrderDetailPage() {
     <Container size="narrow" className="flex flex-col gap-5 pt-[52px] pb-20">
       <Link
         href="/account/orders"
-        className="w-fit text-[13.5px] font-semibold text-green-link hover:text-green-link-hover"
+        className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[13.5px] font-semibold text-brand hover:text-brand-hover"
       >
-        ← All orders
+        <Icon name="arrow-left" size={16} />All orders
       </Link>
 
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-mono text-[32px] font-extrabold text-ink">{order.id}</h1>
+        <h1 className="font-mono text-ink">{order.id}</h1>
         <StatusChip label={ORDER_STATUS_LABELS[order.status]} />
         {canCancel && (
           <button
             type="button"
             onClick={handleCancel}
             disabled={cancelling}
-            className="ml-auto rounded-pill border border-ink-14 px-4 py-2 text-[12.5px] font-semibold text-red-text hover:border-red-text hover:bg-red-soft"
+            className="ml-auto rounded-pill border border-line-strong px-4 py-2 text-[12.5px] font-semibold text-danger hover:border-danger hover:bg-danger-tint"
           >
             {cancelling ? "Cancelling…" : "Cancel order"}
           </button>
@@ -107,7 +108,7 @@ export default function OrderDetailPage() {
 
       {actionError && <PageError message={actionError} />}
 
-      <div className="rounded-xl bg-white px-[26px] py-[10px] shadow-card">
+      <div className="rounded-card bg-surface px-[26px] py-[10px] border border-line">
         {order.slots.map((slot) => (
           <SlotRow
             key={slot.id}
@@ -123,7 +124,7 @@ export default function OrderDetailPage() {
         ))}
       </div>
 
-      <p className="text-xs text-ink-faint">
+      <p className="text-xs text-ink-muted">
         Past deliveries are locked. Upcoming days can be edited or skipped until 6 pm the evening before.
       </p>
     </Container>

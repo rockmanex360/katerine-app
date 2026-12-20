@@ -2,7 +2,7 @@ import type { HTMLAttributes } from "react";
 import { cx } from "@/lib/cx";
 
 const SIZES = {
-  default: "max-w-[1160px]",
+  default: "max-w-[1240px]",
   narrow: "max-w-[880px]",
   confirmation: "max-w-[640px]",
   auth: "max-w-[460px]",
@@ -13,5 +13,5 @@ interface ContainerProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 export function Container({ size = "default", className, ...props }: ContainerProps) {
-  return <div className={cx("mx-auto px-8", SIZES[size], className)} {...props} />;
+  return <div className={cx("mx-auto px-6", SIZES[size], className)} {...props} />;
 }

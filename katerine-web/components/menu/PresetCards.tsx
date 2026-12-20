@@ -19,8 +19,8 @@ export function PresetCards({ presets, selectedId, onSelect }: PresetCardsProps)
             type="button"
             onClick={() => onSelect(preset)}
             className={cx(
-              "flex flex-col gap-2 rounded-xl bg-white px-[18px] pt-[18px] pb-4 text-left transition-colors",
-              selected ? "border-2 border-sage shadow-preset-selected" : "border-2 border-transparent shadow-card",
+              "press flex flex-col gap-2 rounded-card bg-surface px-[18px] pt-[18px] pb-4 text-left",
+              selected ? "border-2 border-brand" : "border-2 border-line hover:border-line-hover",
             )}
           >
             <div className="flex items-center justify-between gap-2">
@@ -28,7 +28,7 @@ export function PresetCards({ presets, selectedId, onSelect }: PresetCardsProps)
               <span
                 className={cx(
                   "rounded-pill px-2.5 py-1 text-[11px] font-bold whitespace-nowrap",
-                  selected ? "bg-sage text-sage-ink" : "bg-amber-badge-bg text-amber-badge-text",
+                  selected ? "bg-brand-tint text-brand" : "bg-plan-protein-tint text-plan-protein-text",
                 )}
               >
                 {preset.discountPercent}% off

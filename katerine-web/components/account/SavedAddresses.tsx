@@ -68,7 +68,7 @@ export function SavedAddresses({ addresses, onChange }: SavedAddressesProps) {
         {addresses.map((addr) => (
           <div
             key={addr.id}
-            className="flex items-center justify-between gap-3 rounded-md bg-cream-panel px-3.5 py-[11px]"
+            className="flex items-center justify-between gap-3 rounded-control bg-surface-sunken px-3.5 py-[11px]"
           >
             <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink">
               {addr.label} — {addr.line1}
@@ -77,7 +77,7 @@ export function SavedAddresses({ addresses, onChange }: SavedAddressesProps) {
               type="button"
               onClick={() => handleRemove(addr.id)}
               disabled={removingId === addr.id}
-              className="shrink-0 text-xs text-ink-muted hover:text-red-text"
+              className="shrink-0 text-xs text-ink-muted hover:text-danger"
             >
               Remove
             </button>
@@ -97,7 +97,7 @@ export function SavedAddresses({ addresses, onChange }: SavedAddressesProps) {
           Add
         </Button>
       </div>
-      {error && <p className="text-[11.5px] font-semibold text-red-text">{error}</p>}
+      {error && <p className="text-[11.5px] font-semibold text-danger">{error}</p>}
     </Card>
   );
 }
