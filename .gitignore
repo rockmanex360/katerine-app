@@ -1,0 +1,16 @@
+# OS and editor files
+.DS_Store
+.vscode/
+.idea/
+
+# Dependencies and builds
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+!.env.example
