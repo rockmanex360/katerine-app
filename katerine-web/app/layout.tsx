@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { AppMain, HideOnLanding } from "@/components/layout/Chrome";
 import "./globals.css";
 
 const plusJakartaSans = localFont({
@@ -30,9 +31,13 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${plusJakartaSans.variable} ${inter.variable} h-full`}>
       <body className="min-h-full flex flex-col">
-        <Header />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <HideOnLanding>
+          <Header />
+        </HideOnLanding>
+        <AppMain>{children}</AppMain>
+        <HideOnLanding>
+          <Footer />
+        </HideOnLanding>
       </body>
     </html>
   );

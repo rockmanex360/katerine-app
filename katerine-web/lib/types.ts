@@ -41,15 +41,6 @@ export interface CompanyProfile {
   leadTimeHours: number;
 }
 
-export interface Testimonial {
-  id: string;
-  authorName: string;
-  authorRole: string;
-  rating: number;
-  text: string;
-  avatarUrl: string | null;
-}
-
 export interface MenuItem {
   id: string;
   name: string;
