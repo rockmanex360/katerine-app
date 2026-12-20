@@ -1,0 +1,25 @@
+{
+  "companies": [
+    {
+      "id": "co_nusantara",
+      "name": "Nusantara Digital",
+      "savedAddresses": [
+        { "id": "addr_nd_1", "label": "Head Office", "line1": "Jl. H.R. Rasuna Said Kav. C-22", "city": "Jakarta Selatan", "postalCode": "12940", "lat": -6.2297, "lng": 106.83, "isDefault": true },
+        { "id": "addr_nd_2", "label": "Engineering Floor", "line1": "Jl. Gatot Subroto Kav. 40", "city": "Jakarta Selatan", "postalCode": "12930", "lat": -6.2353, "lng": 106.8202, "isDefault": false }
+      ]
+    }
+  ],
+  "users": [
+    { "id": "usr_demo_rina", "email": "rina.kusuma@example.com", "name": "Rina Kusuma", "companyId": null },
+    { "id": "usr_demo_bayu", "email": "bayu.pratama@example.com", "name": "Bayu Pratama", "companyId": null },
+    { "id": "usr_demo_maya", "email": "maya.santoso@example.com", "name": "Maya Santoso", "companyId": null },
+    { "id": "usr_demo_dewi", "email": "dewi.lestari@example.com", "name": "Dewi Lestari", "companyId": null },
+    { "id": "usr_demo_hendra", "email": "hendra.wijaya@example.com", "name": "Hendra Wijaya", "companyId": "co_nusantara" }
+  ],
+  "userAddresses": [
+    { "id": "addr_demo_rina", "userId": "usr_demo_rina", "label": "Home", "line1": "Jl. Cipete Raya No. 14", "city": "Jakarta Selatan", "postalCode": "12410", "lat": -6.2778, "lng": 106.7981, "isDefault": true },
+    { "id": "addr_demo_bayu", "userId": "usr_demo_bayu", "label": "Home", "line1": "Jl. Tebet Barat Dalam No. 7", "city": "Jakarta Selatan", "postalCode": "12810", "lat": -6.2336, "lng": 106.8432, "isDefault": true },
+    { "id": "addr_demo_maya", "userId": "usr_demo_maya", "label": "Home", "line1": "Jl. Radio Dalam No. 21", "city": "Jakarta Selatan", "postalCode": "12140", "lat": -6.2594, "lng": 106.7914, "isDefault": true },
+    { "id": "addr_demo_dewi", "userId": "usr_demo_dewi", "label": "Home", "line1": "Jl. Kebon Jeruk Raya No. 33", "city": "Jakarta Barat", "postalCode": "11530", "lat": -6.1925, "lng": 106.7686, "isDefault": true }
+  ]
+}

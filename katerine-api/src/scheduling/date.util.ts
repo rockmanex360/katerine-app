@@ -24,3 +24,10 @@ export function addUtcDays(date: Date, days: number): Date {
 export function dateKey(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+// Today's calendar date in Jakarta (UTC+7, no DST) as a UTC-midnight Date.
+export function jakartaToday(now: Date): Date {
+  return toUtcMidnight(new Date(now.getTime() + JAKARTA_OFFSET_MS));
+}
