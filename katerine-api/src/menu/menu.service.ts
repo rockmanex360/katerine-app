@@ -20,6 +20,7 @@ export class MenuService {
   findAvailable(query: MenuQueryDto) {
     return this.prisma.menuItem.findMany({
       where: { ...this.filters(query), isAvailable: true },
+      orderBy: { name: 'asc' },
     });
   }
 
@@ -38,6 +39,7 @@ export class MenuService {
         ...this.filters(query),
         ...(query.available !== undefined && { isAvailable: query.available }),
       },
+      orderBy: { name: 'asc' },
     });
   }
 

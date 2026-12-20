@@ -11,6 +11,7 @@ import { previewSchedule } from "@/lib/api/scheduling";
 import { useOrderStore } from "@/store/orderStore";
 import { useAuthStore } from "@/store/authStore";
 import { PageLoading, PageError } from "@/components/ui/PageState";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Container } from "@/components/layout/Container";
 import { StartDateCard } from "@/components/order/StartDateCard";
 import { SlotList } from "@/components/order/SlotList";
@@ -52,17 +53,28 @@ export default function OrderBuilderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presets]);
 
-  async function handleDateChange(date: string) {
-    if (!presetId) return;
+  async function buildSchedule(forPresetId: string, date: string) {
     const snapped = snapWeekendToMonday(date);
     setStartDate(snapped);
     setScheduleError(null);
     try {
-      const { deliveryDates } = await previewSchedule({ presetId, startDate: snapped });
+      const { deliveryDates } = await previewSchedule({ presetId: forPresetId, startDate: snapped });
       initSlots(deliveryDates, mains ?? []);
     } catch {
       setScheduleError("Couldn't build a schedule for that date. Try another.");
     }
+  }
+
+  function handleDateChange(date: string) {
+    if (presetId) return buildSchedule(presetId, date);
+  }
+
+  /** Switching plan length keeps the chosen start date and rebuilds the schedule for it. */
+  function handlePresetChange(preset: BatchPreset) {
+    if (preset.id === presetId) return;
+    const keptDate = startDate;
+    applyPreset(preset);
+    if (keptDate) void buildSchedule(preset.id, keptDate);
   }
 
   const loading = profileLoading || presetsLoading || mainsLoading || addonsLoading;
@@ -84,6 +96,16 @@ export default function OrderBuilderPage() {
             ? "One event date, one menu, minimum 20 packs."
             : `${selectedPreset.label} · a meal per person, per weekday. Weekends are skipped automatically.`}
         </p>
+        <SegmentedControl
+          label="Plan length"
+          options={presets.map((p) => ({ value: p.id, label: p.label }))}
+          value={selectedPreset.id}
+          onChange={(id) => {
+            const next = presets.find((p) => p.id === id);
+            if (next) handlePresetChange(next);
+          }}
+          className="mt-2 self-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        />
       </div>
 
       <StartDateCard

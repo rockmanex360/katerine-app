@@ -27,6 +27,7 @@ describe('MenuService', () => {
     await service.findAvailable({});
     expect(menuItem.findMany).toHaveBeenCalledWith({
       where: { isAvailable: true },
+      orderBy: { name: 'asc' },
     });
   });
 
@@ -34,6 +35,7 @@ describe('MenuService', () => {
     await service.findAvailable({ available: false });
     expect(menuItem.findMany).toHaveBeenCalledWith({
       where: { isAvailable: true },
+      orderBy: { name: 'asc' },
     });
   });
 
@@ -50,6 +52,7 @@ describe('MenuService', () => {
         planGoal: 'SLIMMING',
         isAvailable: true,
       },
+      orderBy: { name: 'asc' },
     });
   });
 
@@ -65,10 +68,14 @@ describe('MenuService', () => {
 
   it('lets the admin list include unavailable dishes', async () => {
     await service.findAll({});
-    expect(menuItem.findMany).toHaveBeenCalledWith({ where: {} });
+    expect(menuItem.findMany).toHaveBeenCalledWith({
+      where: {},
+      orderBy: { name: 'asc' },
+    });
     await service.findAll({ available: false });
     expect(menuItem.findMany).toHaveBeenLastCalledWith({
       where: { isAvailable: false },
+      orderBy: { name: 'asc' },
     });
   });
 

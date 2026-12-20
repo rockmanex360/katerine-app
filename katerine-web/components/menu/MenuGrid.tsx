@@ -1,31 +1,23 @@
-import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
-import { TagPill } from "@/components/ui/TagPill";
-import { formatCurrency } from "@/lib/format";
+import { MenuCard } from "@/components/menu/MenuCard";
 import type { MenuItem } from "@/lib/types";
 
-const TONES = ["clay", "mist", "sand", "fog", "oat", "linen"] as const;
+/** Two compact columns on phones, then as many 260px+ columns as fit. */
+export const GRID_CLASSES =
+  "grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] sm:gap-x-[22px] sm:gap-y-8";
 
-export function MenuGrid({ items }: { items: MenuItem[] }) {
-  if (items.length === 0) {
-    return <p className="py-10 text-center text-sm text-ink-muted">No items in this category yet.</p>;
-  }
+interface MenuGridProps {
+  /** Dishes to show, each with its position in the full category list. */
+  entries: { item: MenuItem; index: number }[];
+  /** Index (within `entries`) of the card that receives focus, if any. */
+  focusIndex: number | null;
+  focusRef: React.Ref<HTMLElement>;
+}
 
+export function MenuGrid({ entries, focusIndex, focusRef }: MenuGridProps) {
   return (
-    <div className="grid grid-cols-1 gap-x-[22px] gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map((item, i) => (
-        <article key={item.id} className="flex flex-col gap-3">
-          <ImagePlaceholder className="aspect-[4/3] w-full" caption={item.name} tone={TONES[i % TONES.length]} />
-          {/* [put your image of this menu item here] */}
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-sans text-base leading-[1.35] font-semibold text-ink">{item.name}</h2>
-            <span className="tabular-nums font-semibold whitespace-nowrap text-ink">{formatCurrency(item.priceMinor)}</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {item.tags.map((tag) => (
-              <TagPill key={tag} tag={tag} />
-            ))}
-          </div>
-        </article>
+    <div className={GRID_CLASSES}>
+      {entries.map(({ item, index }, i) => (
+        <MenuCard key={item.id} item={item} index={index} ref={i === focusIndex ? focusRef : undefined} />
       ))}
     </div>
   );
