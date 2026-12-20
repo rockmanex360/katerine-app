@@ -8,6 +8,7 @@ import { OrdersService } from './orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderValidationService } from './order-validation.service';
 import { PricingService } from './pricing.service';
+import { KitchenService } from '../kitchen/kitchen.service';
 import { LeadTimeValidatorService } from '../scheduling/lead-time-validator.service';
 import { CurrentUserPayload } from '../auth/decorators/current-user.decorator';
 
@@ -18,8 +19,11 @@ describe('OrdersService status guards', () => {
       findUnique: jest.Mock;
       findUniqueOrThrow: jest.Mock;
       updateMany: jest.Mock;
+      create: jest.Mock;
     };
     deliverySlot: { updateMany: jest.Mock; update: jest.Mock };
+    statusEvent: { create: jest.Mock };
+    batchPreset: { findUnique: jest.Mock };
     selectionAddon: { deleteMany: jest.Mock };
     mealSelection: { deleteMany: jest.Mock };
     menuItem: { findMany: jest.Mock };
@@ -42,6 +46,13 @@ describe('OrdersService status guards', () => {
     companyId: null,
   };
 
+  const eventData = () =>
+    (
+      prisma.statusEvent.create.mock.calls[0] as [
+        { data: Record<string, unknown> },
+      ]
+    )[0].data;
+
   const order = (status: string, slotStatus = 'SCHEDULED') => ({
     id: 'o1',
     userId: 'u1',
@@ -53,7 +64,6 @@ describe('OrdersService status guards', () => {
       {
         id: 's1',
         deliveryDate: new Date('2030-01-01'),
-        isSkipped: false,
         status: slotStatus,
         mealSelections: [
           { quantity: 1, menuItemId: 'm1', personLabel: null, addons: [] },
@@ -66,9 +76,12 @@ describe('OrdersService status guards', () => {
     prisma = {
       order: {
         findUnique: jest.fn(),
-        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'o1' }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'o1', slots: [] }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        create: jest.fn().mockResolvedValue(order('PENDING_PAYMENT')),
       },
+      statusEvent: { create: jest.fn() },
+      batchPreset: { findUnique: jest.fn() },
       deliverySlot: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest.fn(),
@@ -92,6 +105,7 @@ describe('OrdersService status guards', () => {
       validation as unknown as OrderValidationService,
       new PricingService(),
       leadTime as unknown as LeadTimeValidatorService,
+      { getKitchenId: () => Promise.resolve('kit_1') } as KitchenService,
     );
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
@@ -106,7 +120,17 @@ describe('OrdersService status guards', () => {
         await service.cancel(user, 'o1');
         expect(prisma.order.updateMany).toHaveBeenCalledWith({
           where: { id: 'o1', status: s },
-          data: { status: 'CANCELLED' },
+          data: { status: 'CANCELLED', planStatus: 'ENDED' },
+        });
+        expect(prisma.statusEvent.create).toHaveBeenCalledWith({
+          data: {
+            orderId: 'o1',
+            actorId: 'u1',
+            actorRole: 'CUSTOMER',
+            fromStatus: s,
+            toStatus: 'CANCELLED',
+            reason: undefined,
+          },
         });
       },
     );
@@ -117,6 +141,7 @@ describe('OrdersService status guards', () => {
         new BadRequestException('Cannot cancel a completed order'),
       );
       expect(prisma.order.updateMany).not.toHaveBeenCalled();
+      expect(prisma.statusEvent.create).not.toHaveBeenCalled();
     });
 
     it('rejects cancelling an already cancelled order', async () => {
@@ -140,6 +165,7 @@ describe('OrdersService status guards', () => {
       await expect(service.cancel(user, 'o1')).rejects.toThrow(
         ConflictException,
       );
+      expect(prisma.statusEvent.create).not.toHaveBeenCalled();
     });
 
     it('hides orders of other users', async () => {
@@ -160,6 +186,13 @@ describe('OrdersService status guards', () => {
       expect(prisma.order.updateMany).toHaveBeenCalledWith({
         where: { id: 'o1', status: 'PENDING_PAYMENT' },
         data: { status: 'CONFIRMED' },
+      });
+      expect(eventData()).toMatchObject({
+        orderId: 'o1',
+        actorId: 'u1',
+        actorRole: 'CUSTOMER',
+        fromStatus: 'PENDING_PAYMENT',
+        toStatus: 'CONFIRMED',
       });
     });
 
@@ -202,7 +235,49 @@ describe('OrdersService status guards', () => {
       );
       expect(prisma.deliverySlot.updateMany).toHaveBeenCalledWith({
         where: { id: 's1', status: 'SCHEDULED' },
-        data: { isSkipped: true },
+        data: { status: 'SKIPPED' },
+      });
+      expect(prisma.statusEvent.create).toHaveBeenCalledWith({
+        data: {
+          orderId: 'o1',
+          slotId: 's1',
+          actorId: 'u1',
+          actorRole: 'CUSTOMER',
+          fromStatus: 'SCHEDULED',
+          toStatus: 'SKIPPED',
+        },
+      });
+    });
+
+    it('unskips a skipped slot and records it', async () => {
+      prisma.order.findUnique.mockResolvedValue(order('CONFIRMED', 'SKIPPED'));
+      await service.editSlot(user, 'o1', 's1', { isSkipped: false });
+      expect(prisma.deliverySlot.updateMany).toHaveBeenCalledWith({
+        where: { id: 's1', status: 'SKIPPED' },
+        data: { status: 'SCHEDULED' },
+      });
+      expect(eventData()).toMatchObject({
+        slotId: 's1',
+        fromStatus: 'SKIPPED',
+        toStatus: 'SCHEDULED',
+      });
+    });
+
+    it('records nothing when the slot status does not change', async () => {
+      prisma.order.findUnique.mockResolvedValue(order('CONFIRMED'));
+      await service.editSlot(user, 'o1', 's1', { isSkipped: false });
+      expect(prisma.statusEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('returns isSkipped derived from the slot status', async () => {
+      prisma.order.findUnique.mockResolvedValue(order('CONFIRMED'));
+      prisma.order.findUniqueOrThrow.mockResolvedValue(
+        order('CONFIRMED', 'SKIPPED'),
+      );
+      const result = await service.editSlot(user, 'o1', 's1', dto);
+      expect(result.slots[0]).toMatchObject({
+        status: 'SKIPPED',
+        isSkipped: true,
       });
     });
 
@@ -217,12 +292,12 @@ describe('OrdersService status guards', () => {
       },
     );
 
-    it.each(['OUT_FOR_DELIVERY', 'DELIVERED'])(
+    it.each(['LOCKED', 'PACKED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED'])(
       'rejects an edit on a %s slot',
       async (s) => {
         prisma.order.findUnique.mockResolvedValue(order('IN_PROGRESS', s));
         await expect(service.editSlot(user, 'o1', 's1', dto)).rejects.toThrow(
-          'Cannot edit a slot that is out for delivery or delivered',
+          'Cannot edit a slot once it is locked for preparation or delivered',
         );
         expect(prisma.$transaction).not.toHaveBeenCalled();
       },
@@ -237,7 +312,7 @@ describe('OrdersService status guards', () => {
       expect(prisma.mealSelection.deleteMany).not.toHaveBeenCalled();
     });
 
-    it('aborts when the slot left SCHEDULED after the pre-check', async () => {
+    it('aborts when the slot status changed after the pre-check', async () => {
       prisma.order.findUnique.mockResolvedValue(order('CONFIRMED'));
       prisma.deliverySlot.updateMany.mockResolvedValue({ count: 0 });
       await expect(service.editSlot(user, 'o1', 's1', dto)).rejects.toThrow(
@@ -254,6 +329,13 @@ describe('OrdersService status guards', () => {
       expect(prisma.order.updateMany).toHaveBeenCalledWith({
         where: { id: 'o1', status: 'CONFIRMED' },
         data: { status: 'IN_PROGRESS' },
+      });
+      expect(eventData()).toMatchObject({
+        actorId: 'admin1',
+        actorRole: 'ADMIN',
+        fromStatus: 'CONFIRMED',
+        toStatus: 'IN_PROGRESS',
+        reason: undefined,
       });
       expect(warn).not.toHaveBeenCalled();
     });
@@ -275,7 +357,14 @@ describe('OrdersService status guards', () => {
       });
       expect(prisma.order.updateMany).toHaveBeenCalledWith({
         where: { id: 'o1', status: 'COMPLETED' },
-        data: { status: 'CANCELLED' },
+        data: { status: 'CANCELLED', planStatus: 'ENDED' },
+      });
+      expect(eventData()).toMatchObject({
+        actorId: 'admin1',
+        actorRole: 'ADMIN',
+        fromStatus: 'COMPLETED',
+        toStatus: 'CANCELLED',
+        reason: 'refund approved',
       });
       const [message] = warn.mock.calls[0] as [string];
       expect(message).toContain('order=o1');
@@ -291,14 +380,45 @@ describe('OrdersService status guards', () => {
         service.updateStatus(admin, 'o1', { status: 'CANCELLED', force: true }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.order.updateMany).not.toHaveBeenCalled();
+      expect(prisma.statusEvent.create).not.toHaveBeenCalled();
     });
 
-    it('throws Conflict when the status changed underneath', async () => {
+    it('reopens the plan when an override revives an ended order', async () => {
+      prisma.order.findUnique.mockResolvedValue(order('CANCELLED'));
+      await service.updateStatus(admin, 'o1', {
+        status: 'CONFIRMED',
+        force: true,
+        reason: 'paid late',
+      });
+      expect(prisma.order.updateMany).toHaveBeenCalledWith({
+        where: { id: 'o1', status: 'CANCELLED' },
+        data: { status: 'CONFIRMED', planStatus: 'ACTIVE' },
+      });
+    });
+
+    it('writes the change and its event in the same transaction', async () => {
+      const tx = {
+        order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        statusEvent: { create: jest.fn() },
+      };
+      prisma.$transaction.mockImplementation((fn: (t: unknown) => unknown) =>
+        fn(tx),
+      );
+      prisma.order.findUnique.mockResolvedValue(order('CONFIRMED'));
+      await service.updateStatus(admin, 'o1', { status: 'IN_PROGRESS' });
+      expect(tx.order.updateMany).toHaveBeenCalled();
+      expect(tx.statusEvent.create).toHaveBeenCalled();
+      expect(prisma.order.updateMany).not.toHaveBeenCalled();
+      expect(prisma.statusEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('does not record an event when the change fails', async () => {
       prisma.order.findUnique.mockResolvedValue(order('CONFIRMED'));
       prisma.order.updateMany.mockResolvedValue({ count: 0 });
       await expect(
         service.updateStatus(admin, 'o1', { status: 'IN_PROGRESS' }),
       ).rejects.toThrow(ConflictException);
+      expect(prisma.statusEvent.create).not.toHaveBeenCalled();
       expect(warn).not.toHaveBeenCalled();
     });
 
@@ -307,6 +427,87 @@ describe('OrdersService status guards', () => {
       await expect(
         service.updateStatus(admin, 'x', { status: 'CONFIRMED' }),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('create', () => {
+    const slot = (deliveryDate: string, isSkipped = false) => ({
+      deliveryDate,
+      isSkipped,
+      mealSelections: [{ quantity: 1, menuItemId: 'm1', addonIds: [] }],
+    });
+    const dto = (slots: ReturnType<typeof slot>[], extra = {}) => ({
+      mode: 'SUBSCRIPTION' as const,
+      deliveryAddressId: 'a1',
+      deliveryWindow: { start: '11:00', end: '11:45' },
+      deliverySlots: slots,
+      ...extra,
+    });
+    const created = () =>
+      (
+        prisma.order.create.mock.calls[0] as [{ data: Record<string, unknown> }]
+      )[0].data;
+
+    it('defaults to lunch, starts on the first active slot and logs creation', async () => {
+      await service.create(
+        user,
+        dto([slot('2030-01-03'), slot('2030-01-01', true), slot('2030-01-02')]),
+      );
+      const data = created() as {
+        slots: { create: { status: string }[] };
+        statusEvents: unknown;
+      };
+      expect(data).toMatchObject({
+        kitchenId: 'kit_1',
+        mealPeriod: 'LUNCH',
+        status: 'PENDING_PAYMENT',
+        startDate: new Date('2030-01-02T00:00:00.000Z'),
+      });
+      expect(data.slots.create.map((s) => s.status)).toEqual([
+        'SCHEDULED',
+        'SKIPPED',
+        'SCHEDULED',
+      ]);
+      expect(data.statusEvents).toEqual({
+        create: {
+          actorId: 'u1',
+          actorRole: 'CUSTOMER',
+          fromStatus: null,
+          toStatus: 'PENDING_PAYMENT',
+        },
+      });
+    });
+
+    it('stores the chosen meal period and plan goal', async () => {
+      await service.create(
+        user,
+        dto([slot('2030-01-01')], {
+          mealPeriod: 'DINNER',
+          planGoal: 'SLIMMING',
+        }),
+      );
+      expect(created()).toMatchObject({
+        mealPeriod: 'DINNER',
+        planGoal: 'SLIMMING',
+      });
+    });
+
+    it('falls back to the earliest slot when every slot is skipped', async () => {
+      await service.create(
+        user,
+        dto([slot('2030-01-02', true), slot('2030-01-01', true)]),
+      );
+      expect(created()).toMatchObject({
+        startDate: new Date('2030-01-01T00:00:00.000Z'),
+      });
+    });
+
+    it('returns isSkipped on every slot', async () => {
+      prisma.order.create.mockResolvedValue(
+        order('PENDING_PAYMENT', 'SKIPPED'),
+      );
+      const result = await service.create(user, dto([slot('2030-01-01')]));
+      expect(result.slots[0]).toMatchObject({ isSkipped: true });
     });
   });
 });

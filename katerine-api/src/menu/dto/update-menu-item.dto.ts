@@ -1,11 +1,13 @@
 import {
   IsArray,
   IsBoolean,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
   Min,
 } from 'class-validator';
+import { Cuisine, MenuCategory, PlanGoal } from '@prisma/client';
 
 export class UpdateMenuItemDto {
   @IsOptional()
@@ -17,8 +19,17 @@ export class UpdateMenuItemDto {
   description?: string;
 
   @IsOptional()
-  @IsString()
-  category?: string;
+  @IsEnum(MenuCategory)
+  category?: MenuCategory;
+
+  // null clears the value
+  @IsOptional()
+  @IsEnum(Cuisine)
+  cuisine?: Cuisine | null;
+
+  @IsOptional()
+  @IsEnum(PlanGoal)
+  planGoal?: PlanGoal | null;
 
   @IsOptional()
   @IsInt()

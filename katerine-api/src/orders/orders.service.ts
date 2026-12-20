@@ -5,8 +5,9 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus, SlotStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { KitchenService } from '../kitchen/kitchen.service';
 import { LeadTimeValidatorService } from '../scheduling/lead-time-validator.service';
 import { CurrentUserPayload } from '../auth/decorators/current-user.decorator';
 import {
@@ -19,10 +20,15 @@ import { UpdateSlotDto } from './dto/update-slot.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import {
   canCustomerCancel,
+  canSlotTransition,
   canTransition,
   EDITABLE_ORDER_STATUSES,
+  EDITABLE_SLOT_STATUSES,
+  INITIAL_ORDER_STATUS,
   ORDER_TRANSITIONS,
+  planStatusAfter,
 } from './order-status';
+import { toUtcMidnight } from '../scheduling/date.util';
 
 const ORDER_INCLUDE = {
   preset: { select: { id: true, label: true, discountPercent: true } },
@@ -31,6 +37,17 @@ const ORDER_INCLUDE = {
     include: { mealSelections: { include: { addons: true } } },
   },
 } as const;
+
+// The web app still reads isSkipped. The slot status is the only stored truth.
+function withSkipFlag<T extends { slots: { status: SlotStatus }[] }>(order: T) {
+  return {
+    ...order,
+    slots: order.slots.map((s) => ({
+      ...s,
+      isSkipped: s.status === 'SKIPPED',
+    })),
+  };
+}
 
 interface SelectionShape {
   personLabel?: string;
@@ -48,6 +65,7 @@ export class OrdersService {
     private readonly validation: OrderValidationService,
     private readonly pricing: PricingService,
     private readonly leadTimeValidator: LeadTimeValidatorService,
+    private readonly kitchen: KitchenService,
   ) {}
 
   async create(user: CurrentUserPayload, dto: CreateOrderDto) {
@@ -76,11 +94,24 @@ export class OrdersService {
       preset?.discountPercent ?? 0,
     );
 
-    return this.prisma.order.create({
+    const kitchenId = await this.kitchen.getKitchenId();
+    const dated = dto.deliverySlots
+      .map((s) => ({ date: new Date(s.deliveryDate), skipped: !!s.isSkipped }))
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+    const startDate = toUtcMidnight(
+      (dated.find((s) => !s.skipped) ?? dated[0]).date,
+    );
+
+    const order = await this.prisma.order.create({
       data: {
+        kitchenId,
         userId: user.id,
         companyId: user.companyId,
         mode: dto.mode,
+        mealPeriod: dto.mealPeriod ?? 'LUNCH',
+        planGoal: dto.planGoal,
+        startDate,
+        status: INITIAL_ORDER_STATUS,
         presetId: dto.presetId,
         deliveryAddressId: dto.deliveryAddressId,
         deliveryStart: dto.deliveryWindow.start,
@@ -91,7 +122,7 @@ export class OrdersService {
         slots: {
           create: dto.deliverySlots.map((s) => ({
             deliveryDate: new Date(s.deliveryDate),
-            isSkipped: s.isSkipped ?? false,
+            status: s.isSkipped ? 'SKIPPED' : 'SCHEDULED',
             mealSelections: {
               create: s.mealSelections.map((sel) => ({
                 personLabel: sel.personLabel,
@@ -108,20 +139,32 @@ export class OrdersService {
             },
           })),
         },
+        // Nested, so the event is written in the same transaction as the order.
+        statusEvents: {
+          create: {
+            actorId: user.id,
+            actorRole: user.role,
+            fromStatus: null,
+            toStatus: INITIAL_ORDER_STATUS,
+          },
+        },
       },
       include: ORDER_INCLUDE,
     });
+    return withSkipFlag(order);
   }
 
   findMyOrders(user: CurrentUserPayload) {
     // Full ORDER_INCLUDE (same shape as findOne) so the FE can derive
     // packs/day, active-day counts, and next-delivery date client-side
     // without an N+1 call per list row.
-    return this.prisma.order.findMany({
-      where: { userId: user.id },
-      orderBy: { createdAt: 'desc' },
-      include: ORDER_INCLUDE,
-    });
+    return this.prisma.order
+      .findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: 'desc' },
+        include: ORDER_INCLUDE,
+      })
+      .then((orders) => orders.map(withSkipFlag));
   }
 
   async findOne(user: CurrentUserPayload, id: string) {
@@ -132,7 +175,7 @@ export class OrdersService {
     if (!order || !this.isOwner(user, order)) {
       throw new NotFoundException('Order not found');
     }
-    return order;
+    return withSkipFlag(order);
   }
 
   async editSlot(
@@ -157,9 +200,9 @@ export class OrdersService {
 
     const targetSlot = order.slots.find((s) => s.id === slotId);
     if (!targetSlot) throw new NotFoundException('Slot not found');
-    if (targetSlot.status !== 'SCHEDULED') {
+    if (!EDITABLE_SLOT_STATUSES.includes(targetSlot.status)) {
       throw new BadRequestException(
-        'Cannot edit a slot that is out for delivery or delivered',
+        'Cannot edit a slot once it is locked for preparation or delivered',
       );
     }
 
@@ -175,7 +218,21 @@ export class OrdersService {
       throw new BadRequestException('Cannot edit a slot past its cutoff');
     }
 
-    const isSkipped = dto.isSkipped ?? targetSlot.isSkipped;
+    const nextStatus: SlotStatus =
+      dto.isSkipped === undefined
+        ? targetSlot.status
+        : dto.isSkipped
+          ? 'SKIPPED'
+          : 'SCHEDULED';
+    if (
+      nextStatus !== targetSlot.status &&
+      !canSlotTransition(targetSlot.status, nextStatus)
+    ) {
+      throw new BadRequestException(
+        `Cannot change a slot from ${targetSlot.status} to ${nextStatus}`,
+      );
+    }
+    const isSkipped = nextStatus === 'SKIPPED';
     const mealSelections: SelectionShape[] =
       dto.mealSelections ??
       targetSlot.mealSelections.map((m) => ({
@@ -194,7 +251,7 @@ export class OrdersService {
         : {
             id: s.id,
             deliveryDate: s.deliveryDate,
-            isSkipped: s.isSkipped,
+            isSkipped: s.status === 'SKIPPED',
             mealSelections: s.mealSelections.map((m) => ({
               personLabel: m.personLabel ?? undefined,
               quantity: m.quantity,
@@ -232,11 +289,23 @@ export class OrdersService {
         throw new ConflictException('Order status changed, please retry');
       }
       const slotUpdate = await tx.deliverySlot.updateMany({
-        where: { id: slotId, status: 'SCHEDULED' },
-        data: { isSkipped },
+        where: { id: slotId, status: targetSlot.status },
+        data: { status: nextStatus },
       });
       if (slotUpdate.count === 0) {
         throw new ConflictException('Slot status changed, please retry');
+      }
+      if (nextStatus !== targetSlot.status) {
+        await tx.statusEvent.create({
+          data: {
+            orderId,
+            slotId,
+            actorId: user.id,
+            actorRole: user.role,
+            fromStatus: targetSlot.status,
+            toStatus: nextStatus,
+          },
+        });
       }
       // SelectionAddon -> MealSelection FK is ON DELETE RESTRICT, so addons must
       // go first.
@@ -263,10 +332,12 @@ export class OrdersService {
           },
         },
       });
-      return tx.order.findUniqueOrThrow({
-        where: { id: orderId },
-        include: ORDER_INCLUDE,
-      });
+      return withSkipFlag(
+        await tx.order.findUniqueOrThrow({
+          where: { id: orderId },
+          include: ORDER_INCLUDE,
+        }),
+      );
     });
   }
 
@@ -282,7 +353,7 @@ export class OrdersService {
           : `Cannot cancel a ${this.statusLabel(order.status)} order`,
       );
     }
-    await this.transitionOrThrow(id, order.status, 'CANCELLED');
+    await this.changeStatus(user, id, order.status, 'CANCELLED');
     return this.prisma.order.findUniqueOrThrow({ where: { id } });
   }
 
@@ -295,7 +366,7 @@ export class OrdersService {
       throw new BadRequestException('Order is not pending payment');
     }
     // TODO: replace with Midtrans/Stripe webhook
-    await this.transitionOrThrow(id, order.status, 'CONFIRMED');
+    await this.changeStatus(user, id, order.status, 'CONFIRMED');
     return this.prisma.order.findUniqueOrThrow({ where: { id } });
   }
 
@@ -335,7 +406,13 @@ export class OrdersService {
       throw new BadRequestException('A reason is required to force a change');
     }
 
-    await this.transitionOrThrow(id, order.status, dto.status);
+    await this.changeStatus(
+      admin,
+      id,
+      order.status,
+      dto.status,
+      dto.reason?.trim() || undefined,
+    );
     if (!allowed) {
       this.logger.warn(
         `Order status override: order=${id} from=${order.status} to=${dto.status} admin=${admin.id} reason=${dto.reason}`,
@@ -345,19 +422,34 @@ export class OrdersService {
   }
 
   // Compare-and-set on the status the caller just read, so two concurrent
-  // requests cannot both apply a change decided from the same state.
-  private async transitionOrThrow(
+  // requests cannot both apply a change decided from the same state. The
+  // change and its event are written in one transaction.
+  private async changeStatus(
+    actor: CurrentUserPayload,
     id: string,
     from: OrderStatus,
     to: OrderStatus,
+    reason?: string,
   ) {
-    const { count } = await this.prisma.order.updateMany({
-      where: { id, status: from },
-      data: { status: to },
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.order.updateMany({
+        where: { id, status: from },
+        data: { status: to, planStatus: planStatusAfter(from, to) },
+      });
+      if (count === 0) {
+        throw new ConflictException('Order status changed, please retry');
+      }
+      await tx.statusEvent.create({
+        data: {
+          orderId: id,
+          actorId: actor.id,
+          actorRole: actor.role,
+          fromStatus: from,
+          toStatus: to,
+          reason,
+        },
+      });
     });
-    if (count === 0) {
-      throw new ConflictException('Order status changed, please retry');
-    }
   }
 
   private statusLabel(status: OrderStatus): string {

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -10,7 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { OrderMode } from '@prisma/client';
+import { MealPeriod, OrderMode, PlanGoal } from '@prisma/client';
 
 export class DeliveryWindowDto {
   @IsString()
@@ -58,6 +59,14 @@ export class CreateOrderDto {
   @IsString()
   presetId?: string;
 
+  @IsOptional()
+  @IsEnum(MealPeriod)
+  mealPeriod?: MealPeriod;
+
+  @IsOptional()
+  @IsEnum(PlanGoal)
+  planGoal?: PlanGoal;
+
   @IsString()
   deliveryAddressId!: string;
 
@@ -65,6 +74,7 @@ export class CreateOrderDto {
   @Type(() => DeliveryWindowDto)
   deliveryWindow!: DeliveryWindowDto;
 
+  @ArrayNotEmpty()
   @ValidateNested({ each: true })
   @Type(() => CreateSlotDto)
   deliverySlots!: CreateSlotDto[];

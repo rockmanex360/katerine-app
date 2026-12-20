@@ -11,6 +11,7 @@ import { CompanyProfileModule } from './company-profile/company-profile.module';
 import { TestimonialsModule } from './testimonials/testimonials.module';
 import { BatchPresetsModule } from './batch-presets/batch-presets.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { KitchenModule } from './kitchen/kitchen.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { PrismaModule } from './prisma/prisma.module';
     TestimonialsModule,
     BatchPresetsModule,
     PrismaModule,
+    KitchenModule,
   ],
   controllers: [AppController],
   providers: [AppService],
