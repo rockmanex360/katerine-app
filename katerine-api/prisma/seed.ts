@@ -2,11 +2,16 @@ import * as dotenv from 'dotenv';
 import * as path from 'path';
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
-import { Cuisine, MealPeriod, MenuCategory, PlanGoal, PlanStatus, PrismaClient } from '@prisma/client';
+import { Cuisine, MenuCategory, PlanGoal, PlanStatus, PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import * as bcrypt from 'bcryptjs';
 import * as data from '../sample-data.json';
+import menu from './seed-data/menu.json';
+import demo from './seed-data/demo-customers.json';
+import { DEMO_PLANS, expandPlan } from './seed-data/demo-orders';
+import { demoBase } from './seed-data/demo-dates';
+import { jakartaToday } from '../src/scheduling/date.util';
 
 const pool = new Pool({ connectionString: process.env['DATABASE_URL'] });
 const adapter = new PrismaPg(pool);
@@ -16,6 +21,26 @@ const prisma = new PrismaClient({ adapter });
 // placeholder content) — purged so they don't linger alongside the current
 // Katerine demo orders in usr_1's My Orders list.
 const LEGACY_ORDER_IDS = ['ord_1001', 'ord_2002'];
+
+// Ids from earlier revisions of the demo data. They are removed only when
+// nothing references them, and nothing else is ever deleted: menu items, add-ons
+// and companies created outside the seed are left alone.
+const LEGACY_MENU_ITEM_IDS = [
+  'menu_nasi_ayam',
+  'menu_nasi_rendang',
+  'menu_gado',
+];
+const LEGACY_ADDON_IDS = ['addon_dessert_pudding', 'addon_drink_tea'];
+const LEGACY_COMPANY_IDS = ['co_acme'];
+
+interface SeedUser {
+  id: string;
+  email: string;
+  name: string;
+  role: 'CUSTOMER' | 'ADMIN';
+  companyId?: string | null;
+  createdAt?: string;
+}
 
 async function deleteOrderCascade(orderId: string) {
   const existing = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true } });
@@ -96,38 +121,24 @@ async function main() {
   }
 
   // Menu items
-  for (const item of data.menuItems) {
+  for (const item of menu) {
+    const fields = {
+      name: item.name,
+      description: item.description,
+      category: item.category as MenuCategory,
+      cuisine: (item.cuisine as Cuisine | null) ?? null,
+      planGoal: (item.planGoal as PlanGoal | null) ?? null,
+      priceMinor: item.price * 100,
+      imageUrl: null,
+      tags: item.tags,
+      isAvailable: true,
+    };
     await prisma.menuItem.upsert({
       where: { id: item.id },
-      create: {
-        id: item.id,
-        kitchenId: kitchen.id,
-        name: item.name,
-        description: item.description,
-        category: item.category as MenuCategory,
-        cuisine: (item as { cuisine?: Cuisine }).cuisine ?? null,
-        planGoal: (item as { planGoal?: PlanGoal }).planGoal ?? null,
-        priceMinor: item.priceMinor,
-        imageUrl: item.imageUrl,
-        tags: item.tags,
-        isAvailable: item.isAvailable,
-      },
-      update: {
-        name: item.name,
-        description: item.description,
-        category: item.category as MenuCategory,
-        cuisine: (item as { cuisine?: Cuisine }).cuisine ?? null,
-        planGoal: (item as { planGoal?: PlanGoal }).planGoal ?? null,
-        priceMinor: item.priceMinor,
-        imageUrl: item.imageUrl,
-        tags: item.tags,
-        isAvailable: item.isAvailable,
-      },
+      create: { id: item.id, kitchenId: kitchen.id, ...fields },
+      update: fields,
     });
   }
-  await prisma.menuItem.deleteMany({
-    where: { id: { notIn: data.menuItems.map((i) => i.id) } },
-  });
 
   // Addons
   for (const addon of data.addons.items) {
@@ -149,9 +160,6 @@ async function main() {
       },
     });
   }
-  await prisma.addon.deleteMany({
-    where: { id: { notIn: data.addons.items.map((a) => a.id) } },
-  });
 
   // Batch presets
   for (const preset of data.batchPresets.items) {
@@ -175,7 +183,7 @@ async function main() {
   }
 
   // Companies + addresses
-  for (const company of data.companies) {
+  for (const company of [...data.companies, ...demo.companies]) {
     await prisma.company.upsert({
       where: { id: company.id },
       create: { id: company.id, name: company.name },
@@ -211,24 +219,37 @@ async function main() {
   }
 
   // Users
-  for (const user of data.users) {
+  const users: SeedUser[] = [
+    ...(data.users as SeedUser[]),
+    ...demo.users.map((u) => ({ ...u, role: 'CUSTOMER' as const })),
+  ];
+  for (const user of users) {
     await prisma.user.upsert({
       where: { id: user.id },
       create: {
         id: user.id,
         email: user.email,
         name: user.name,
-        role: user.role as 'CUSTOMER' | 'ADMIN',
+        role: user.role,
         companyId: user.companyId ?? undefined,
         passwordHash,
-        createdAt: new Date(user.createdAt),
+        ...(user.createdAt && { createdAt: new Date(user.createdAt) }),
       },
       update: {
         email: user.email,
         name: user.name,
-        role: user.role as 'CUSTOMER' | 'ADMIN',
+        role: user.role,
         companyId: user.companyId ?? undefined,
       },
+    });
+  }
+
+  for (const addr of demo.userAddresses) {
+    const { id, ...fields } = addr;
+    await prisma.address.upsert({
+      where: { id },
+      create: { id, ...fields },
+      update: fields,
     });
   }
 
@@ -237,80 +258,108 @@ async function main() {
     await deleteOrderCascade(legacyId);
   }
 
-  // Orders
-  for (const order of data.orders) {
-    // Delete existing nested data to avoid duplicates on re-seed
-    await deleteOrderCascade(order.id);
-
-    const firstActive =
-      order.deliverySlots.find((slot) => !slot.isSkipped) ?? order.deliverySlots[0];
-    const orderStatus = order.status as 'PENDING_PAYMENT' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  // Orders: rebuilt on every run, relative to today in Jakarta
+  const now = new Date();
+  const ctx = {
+    base: demoBase(now),
+    today: jakartaToday(now),
+    now,
+    itemPriceMinor: new Map(menu.map((i) => [i.id, i.price * 100])),
+    addonPriceMinor: new Map(
+      data.addons.items.map((a) => [a.id, a.priceMinor]),
+    ),
+  };
+  const discounts = new Map(
+    data.batchPresets.items.map((p) => [p.id, p.discountPercent]),
+  );
+  for (const plan of DEMO_PLANS) {
+    await deleteOrderCascade(plan.id);
+    const { startDay, created, slots, totals, events } = expandPlan(plan, {
+      ...ctx,
+      discountPercent: plan.presetId ? discounts.get(plan.presetId)! : 0,
+    });
+    const orderStatus = plan.status;
 
     await prisma.order.create({
       data: {
-        id: order.id,
+        id: plan.id,
         kitchenId: kitchen.id,
-        userId: order.userId,
-        companyId: order.companyId ?? undefined,
-        mode: order.mode as 'SUBSCRIPTION' | 'BULK' | 'CUSTOM',
-        mealPeriod: order.mealPeriod as MealPeriod,
-        planGoal: (order.planGoal as PlanGoal | null) ?? null,
-        startDate: new Date(firstActive.deliveryDate.slice(0, 10)),
-        presetId: order.presetId ?? undefined,
-        deliveryAddressId: order.deliveryAddressId,
-        deliveryStart: order.deliveryWindow.start,
-        deliveryEnd: order.deliveryWindow.end,
+        userId: plan.userId,
+        companyId: plan.companyId,
+        mode: plan.mode,
+        mealPeriod: plan.mealPeriod,
+        planGoal: plan.planGoal,
+        startDate: startDay,
+        presetId: plan.presetId,
+        deliveryAddressId: plan.addressId,
+        deliveryStart: plan.window[0],
+        deliveryEnd: plan.window[1],
         status: orderStatus,
-        planStatus: (['COMPLETED', 'CANCELLED'].includes(orderStatus) ? 'ENDED' : 'ACTIVE') as PlanStatus,
-        currency: order.currency,
-        subtotalMinor: order.subtotalMinor,
-        discountMinor: order.discountMinor,
-        totalMinor: order.totalMinor,
-        createdAt: new Date(order.createdAt),
+        planStatus: (['COMPLETED', 'CANCELLED'].includes(orderStatus)
+          ? 'ENDED'
+          : plan.paused
+            ? 'PAUSED'
+            : 'ACTIVE') as PlanStatus,
+        subtotalMinor: totals.subtotalMinor,
+        discountMinor: totals.discountMinor,
+        totalMinor: totals.totalMinor,
+        createdAt: created,
         slots: {
-          create: order.deliverySlots.map((slot) => ({
+          create: slots.map((slot) => ({
             id: slot.id,
-            deliveryDate: new Date(slot.deliveryDate),
-            status: slot.isSkipped ? 'SKIPPED' : (slot.status as 'SCHEDULED' | 'OUT_FOR_DELIVERY' | 'DELIVERED'),
+            deliveryDate: slot.date,
+            status: slot.status,
             mealSelections: {
-              create: slot.mealSelections.map((sel) => ({
+              create: slot.selections.map((sel) => ({
                 id: sel.id,
-                personLabel: sel.personLabel ?? undefined,
-                quantity: (sel as { quantity?: number }).quantity ?? 1,
+                quantity: sel.quantity,
                 menuItemId: sel.menuItemId,
                 menuItemPriceMinor: sel.menuItemPriceMinor,
-                addons: {
-                  create: sel.addons.map((a) => ({
-                    addonId: a.addonId,
-                    priceMinor: a.priceMinor,
-                  })),
-                },
+                addons: { create: sel.addons },
               })),
             },
           })),
         },
-        statusEvents: {
-          create: {
-            actorRole: 'SYSTEM',
-            fromStatus: null,
-            toStatus: orderStatus,
-            reason: 'Seed data',
-            createdAt: new Date(order.createdAt),
-          },
-        },
       },
+    });
+    await prisma.statusEvent.createMany({
+      data: events.map((e) => ({ orderId: plan.id, ...e })),
     });
   }
 
-  // co_acme was the legacy seed's only company; usr_1/addr_1 have been
-  // reassigned to co_havona above, so it's safe to drop now.
-  await prisma.company.deleteMany({
-    where: { id: { notIn: data.companies.map((c) => c.id) } },
-  });
+  // Remove what earlier demo data created and nothing uses any more
+  const used = async (n: Promise<number>) => (await n) > 0;
+  for (const id of LEGACY_MENU_ITEM_IDS) {
+    if (
+      !(await used(prisma.mealSelection.count({ where: { menuItemId: id } })))
+    ) {
+      await prisma.menuItem.deleteMany({ where: { id } });
+    }
+  }
+  for (const id of LEGACY_ADDON_IDS) {
+    if (
+      !(await used(prisma.selectionAddon.count({ where: { addonId: id } })))
+    ) {
+      await prisma.addon.deleteMany({ where: { id } });
+    }
+  }
+  for (const id of LEGACY_COMPANY_IDS) {
+    const refs =
+      (await prisma.user.count({ where: { companyId: id } })) +
+      (await prisma.address.count({ where: { companyId: id } })) +
+      (await prisma.order.count({ where: { companyId: id } }));
+    if (refs === 0) await prisma.company.deleteMany({ where: { id } });
+  }
 
   console.log('Seed complete');
 }
 
 main()
-  .catch((e) => { console.error(e); process.exit(1); })
-  .finally(async () => { await prisma.$disconnect(); await pool.end(); });
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+    await pool.end();
+  });
