@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { OrderMode } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { LeadTimeValidatorService } from '../scheduling/lead-time-validator.service';
+import { CutoffRules, CutoffService } from '../scheduling/cutoff.service';
 import { CurrentUserPayload } from '../auth/decorators/current-user.decorator';
 
 const MIN_BULK_QUANTITY_PER_SLOT = 20;
@@ -22,20 +22,17 @@ export interface ValidateOrderInput {
   mode: OrderMode;
   deliveryAddressId: string;
   slots: ValidateSlotInput[];
-  // editSlot() re-validates the *whole* order (pricing/content need every
-  // slot), but it already gates the one slot actually being touched against
-  // the lead-time cutoff before calling in here. Re-checking lead time on
-  // every other untouched slot here would reject edits the instant any
-  // already-scheduled slot drifts inside the cutoff window as time passes —
-  // that slot isn't being changed, so it shouldn't be re-validated.
-  skipLeadTimeCheck?: boolean;
+  // Set for a new plan: every active day must meet the lead time and not be
+  // locked yet. Left out when editing one slot of an existing order, because
+  // the other days are not being changed.
+  newPlanRules?: CutoffRules;
 }
 
 @Injectable()
 export class OrderValidationService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly leadTimeValidator: LeadTimeValidatorService,
+    private readonly cutoff: CutoffService,
   ) {}
 
   async validate(
@@ -62,25 +59,20 @@ export class OrderValidationService {
       }
     });
 
-    if (!input.skipLeadTimeCheck) {
-      const profile = await this.prisma.companyProfile.findFirst();
-      const leadTimeHours = profile?.leadTimeHours ?? 0;
+    const rules = input.newPlanRules;
+    if (rules) {
       const now = new Date();
-      // Only checks lead time, not that deliveryDate actually matches
-      // a WorkingDayGeneratorService-generated date. Add that cross-check if
-      // clients start sending slot dates that didn't come from /preview-schedule.
+      const office = !!user.companyId;
+      // Does not check that deliveryDate is a working day. Add that if clients
+      // start sending dates that did not come from /preview-schedule.
       activeSlots.forEach((slot, i) => {
-        if (
-          !this.leadTimeValidator.validate(
-            slot.deliveryDate,
-            now,
-            leadTimeHours,
-          )
-        ) {
-          errors.push(
-            `slots[${i}]: deliveryDate does not meet the ${leadTimeHours}h lead time`,
-          );
-        }
+        const problem = this.cutoff.newDayProblem(
+          rules,
+          slot.deliveryDate,
+          office,
+          now,
+        );
+        if (problem) errors.push(`slots[${i}]: ${problem}`);
       });
     }
 

@@ -43,7 +43,7 @@
       "whatsapp": "62215550190"
     },
     "operatingDays": ["MON", "TUE", "WED", "THU", "FRI"],
-    "deliveryCutoff": { "leadTimeHours": 48 }
+    "deliveryCutoff": { "leadTimeDays": 2, "cutoffTime": "18:00" }
   },
 
   "testimonials": [

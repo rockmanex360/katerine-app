@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { WeeklyMenuService } from '../weekly-menu/weekly-menu.service';
+import { CutoffService } from './cutoff.service';
 import { WorkingDayGeneratorService } from './working-day-generator.service';
 import { PreviewScheduleDto } from './dto/preview-schedule.dto';
 import { dateKey } from './date.util';
@@ -10,6 +11,7 @@ export class SchedulingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly generator: WorkingDayGeneratorService,
+    private readonly cutoff: CutoffService,
     private readonly weeklyMenu: WeeklyMenuService,
   ) {}
 
@@ -42,6 +44,15 @@ export class SchedulingService {
         date: dateKey(d),
         pick: picks.get(dateKey(d)) ?? null,
       })),
+    };
+  }
+
+  async earliestStarts() {
+    const rules = await this.cutoff.load();
+    const now = new Date();
+    return {
+      personal: dateKey(this.cutoff.earliestStart(rules, false, now)),
+      office: dateKey(this.cutoff.earliestStart(rules, true, now)),
     };
   }
 }

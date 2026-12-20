@@ -1,12 +1,10 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SchedulingService } from './scheduling.service';
 import { PreviewScheduleDto } from './dto/preview-schedule.dto';
 
-// Mounted under 'orders' (not 'scheduling') to match BE-404's public contract:
-// POST /api/orders/preview-schedule.
 @ApiTags('scheduling')
-@Controller('orders')
+@Controller()
 export class SchedulingController {
   constructor(private readonly schedulingService: SchedulingService) {}
 
@@ -14,8 +12,17 @@ export class SchedulingController {
     summary:
       'Preview generated delivery dates for a batch preset before creating an order',
   })
-  @Post('preview-schedule')
+  @Post('orders/preview-schedule')
   preview(@Body() dto: PreviewScheduleDto) {
     return this.schedulingService.previewSchedule(dto);
+  }
+
+  @ApiOperation({
+    summary:
+      'First delivery date a new plan can start on, for personal and office orders',
+  })
+  @Get('scheduling/earliest-start')
+  earliestStart() {
+    return this.schedulingService.earliestStarts();
   }
 }

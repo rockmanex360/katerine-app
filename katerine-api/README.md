@@ -23,7 +23,7 @@ and tests. Not a flat layer structure. The modules are:
 | **addons** | Per-meal extras (toppings, desserts, drinks) |
 | **weekly-menu** | The dishes the kitchen publishes for each week, with one pick per day and meal that new plans use |
 | **batch-presets** | Subscription packages (5/10/20 days with tiered discounts) |
-| **scheduling** | Working day generation, lead-time validation — pure services |
+| **scheduling** | Working day generation, lead time and day locks |
 | **orders** | Create, list, edit, cancel orders; pricing and validation |
 | **company-profile** | Landing page info (public endpoint) |
 | **testimonials** | Customer reviews with publish toggle |
@@ -105,9 +105,9 @@ A `@CurrentUser()` parameter decorator exposes `req.user` to handlers.
 
 ### Pure services
 
-`WorkingDayGeneratorService`, `LeadTimeValidatorService`, and
-`PricingService` have zero HTTP or Nest coupling — they inject nothing,
-import no framework decorators, and take plain inputs. They are trivially
+`WorkingDayGeneratorService` and `PricingService` have zero HTTP or Nest
+coupling — they inject nothing, import no framework decorators, and take plain
+inputs. They are trivially
 unit-testable by design. The scheduling engine and pricing logic are the
 parts a reviewer scrutinises, so they are kept framework-agnostic.
 
@@ -138,23 +138,33 @@ A customer browses the menu, picks a plan (preset with 5/10/20 days, or
 bulk with min 20 per slot, or fully custom), and calls
 `POST /api/orders/preview-schedule` to see valid delivery dates. The
 scheduling engine skips weekends, non-operating days, and holidays, then
-enforces the lead-time cutoff (orders must be placed N hours before
-delivery).
+enforces the lead time (a start date must be N calendar days after today)
+and the lock time.
+
+`GET /api/scheduling/earliest-start` returns the first start date for
+personal and for office orders.
+
+`CutoffService` holds these rules. Lead time and cutoff time are
+`CompanyProfile` settings (`leadTimeDays`, `cutoffTime`). Times are Jakarta
+time (UTC+7). A personal order locks a day at the cutoff time on the day
+before. An office order locks it on the previous working day. A change is
+accepted while now is before `locksAt`. Every order slot in a response has
+`locksAt` and `isEditable`.
 
 Per slot, the customer picks meals and addons, assigns quantities and
 optionally person labels. On submit, the server:
 
 1. Loads preset, menu items, and addons from DB.
 2. Validates everything — item availability, minimum quantities (bulk mode
-   requires ≥20 per slot summed across selections), lead times, address
-   ownership.
+   requires ≥20 per slot summed across selections), lead time, locked days,
+   address ownership.
 3. Runs pricing to compute subtotal, discount (floor-applied), and total.
 4. Persists the order with all nested slots, selections, and addons in one
    Prisma `create` — the nested write is already atomic, so no extra
    `$transaction` wrapper around a single call.
 
 After creation, individual delivery slots can be edited or skipped before
-their lead-time cutoff. Each edit triggers re-validation and re-pricing in
+their lock time. Each edit triggers re-validation and re-pricing in
 a `$transaction` that deletes old selection-addon rows first — the FK is
 `ON DELETE RESTRICT`, so deleting a `MealSelection` with addons still
 attached would fail — then writes the new selections and updates the total.
@@ -180,6 +190,7 @@ order.
 | GET | `/api/addons` | Available addons (filterable by category) |
 | GET | `/api/batch-presets` | Subscription packages |
 | POST | `/api/orders/preview-schedule` | Preview delivery dates |
+| GET | `/api/scheduling/earliest-start` | First start date for personal and office orders |
 
 ### Authenticated (JWT required)
 
@@ -229,7 +240,7 @@ HTTP status codes map to string codes: `VALIDATION_ERROR` (400),
 
 - `working-day-generator.service.spec.ts` — weekend rollover, month
   boundary, holidays, holiday-on-start-date
-- `lead-time-validator.service.spec.ts` — validate, earliest-valid-date
+- `cutoff.service.spec.ts` — lock time, lead time, earliest start
 - `pricing.service.spec.ts` — sum, skip handling, discount floor
 - `order-validation.service.spec.ts` — all rule combinations (8 tests)
 - `addresses.service.spec.ts` — scoping, create, ownership (6 tests)

@@ -38,7 +38,9 @@ export interface CompanyProfile {
   };
   contact: { email: string; phone: string; whatsapp: string };
   operatingDays: string[];
-  leadTimeHours: number;
+  leadTimeDays: number;
+  /** Jakarta time, 24-hour HH:MM. */
+  cutoffTime: string;
 }
 
 export interface MenuItem {
@@ -138,6 +140,11 @@ export interface PreviewScheduleResponse {
   deliveryDates: string[];
 }
 
+export interface EarliestStartResponse {
+  personal: string;
+  office: string;
+}
+
 export interface DeliveryWindow {
   start: string;
   end: string;
@@ -166,6 +173,10 @@ export interface DeliverySlot {
   deliveryDate: string;
   status: SlotStatus;
   isSkipped: boolean;
+  /** ISO instant when this day locks. Decided by the server. */
+  locksAt: string;
+  /** Whether the customer can still change this day. Decided by the server. */
+  isEditable: boolean;
   mealSelections: MealSelection[];
 }
 

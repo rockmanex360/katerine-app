@@ -5,7 +5,7 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { AddonPill } from "@/components/ui/AddonPill";
 import { Button } from "@/components/ui/Button";
 import { formatCurrency, formatMonoDate } from "@/lib/format";
-import { slotIsEditable, slotMealSummary, slotStatusLabel } from "@/lib/orderSummary";
+import { slotMealSummary, slotStatusLabel } from "@/lib/orderSummary";
 import { cx } from "@/lib/cx";
 import type { Addon, CreateSelectionRequest, DeliverySlot, MenuItem, Order } from "@/lib/types";
 
@@ -14,8 +14,6 @@ interface SlotRowProps {
   slot: DeliverySlot;
   mains: MenuItem[];
   addons: Addon[];
-  leadTimeHours: number;
-  operatingDays: string[];
   onSkipToggle: (slotId: string, isSkipped: boolean) => Promise<void>;
   onSaveEdit: (slotId: string, mealSelections: CreateSelectionRequest[]) => Promise<void>;
 }
@@ -34,8 +32,6 @@ export function SlotRow({
   slot,
   mains,
   addons,
-  leadTimeHours,
-  operatingDays,
   onSkipToggle,
   onSaveEdit,
 }: SlotRowProps) {
@@ -43,7 +39,7 @@ export function SlotRow({
   const [draft, setDraft] = useState<CreateSelectionRequest[]>(() => toDraft(slot));
   const [saving, setSaving] = useState(false);
 
-  const editable = slotIsEditable(order, slot, leadTimeHours, operatingDays);
+  const editable = slot.isEditable;
   const status = slotStatusLabel(order, slot);
   const dimmed = status === "Delivered" || status === "Skipped" || status === "Cancelled";
   const menuById = new Map(mains.map((m) => [m.id, m]));

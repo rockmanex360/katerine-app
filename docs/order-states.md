@@ -53,7 +53,23 @@ stateDiagram-v2
 - `SKIPPED` replaces the old `isSkipped` flag. The API still returns
   `isSkipped` on every slot, derived from the status.
 - A customer can change, skip or unskip a slot only while it is `SCHEDULED` or
-  `SKIPPED` and before the lead-time cutoff.
+  `SKIPPED` and the order is not final, and only before the slot locks.
+- A personal order locks a day at the cutoff time on the calendar day before.
+  Monday locks on Sunday.
+- An office order locks a day at the cutoff time on the previous working day.
+  A working day is an operating day that is not a holiday. Monday locks on
+  Friday.
+- The cutoff time (default 18:00) and the lead time (default 2 days) are
+  company settings. All times are Jakarta time (UTC+7).
+- Every slot in an order response has `locksAt` (an ISO UTC instant) and
+  `isEditable`. `isEditable` is the server's decision. Clients do not compute
+  locks.
+- A change is accepted while now is before `locksAt`, and rejected from
+  `locksAt` on.
+- A new plan needs each active day to be at least the lead time (in calendar
+  days) after today's Jakarta date, and not already locked.
+- `GET /api/scheduling/earliest-start` returns the first day a new plan can
+  start, for personal and for office orders.
 - `LOCKED` onward is the kitchen's side. Nothing moves a slot there yet.
 
 ## Status events

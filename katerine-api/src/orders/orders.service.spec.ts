@@ -10,7 +10,7 @@ import { OrderValidationService } from './order-validation.service';
 import { PricingService } from './pricing.service';
 import { KitchenService } from '../kitchen/kitchen.service';
 import { WeeklyMenuService } from '../weekly-menu/weekly-menu.service';
-import { LeadTimeValidatorService } from '../scheduling/lead-time-validator.service';
+import { CutoffService } from '../scheduling/cutoff.service';
 import { CurrentUserPayload } from '../auth/decorators/current-user.decorator';
 
 describe('OrdersService status guards', () => {
@@ -18,6 +18,7 @@ describe('OrdersService status guards', () => {
   let prisma: {
     order: {
       findUnique: jest.Mock;
+      findMany: jest.Mock;
       findUniqueOrThrow: jest.Mock;
       updateMany: jest.Mock;
       create: jest.Mock;
@@ -30,10 +31,10 @@ describe('OrdersService status guards', () => {
     menuItem: { findMany: jest.Mock };
     addon: { findMany: jest.Mock };
     companyProfile: { findFirst: jest.Mock };
+    holiday: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
   let validation: { validate: jest.Mock };
-  let leadTime: { validate: jest.Mock };
   let weeklyMenu: { findPicks: jest.Mock };
   let warn: jest.SpyInstance;
 
@@ -55,9 +56,23 @@ describe('OrdersService status guards', () => {
       ]
     )[0].data;
 
-  const order = (status: string, slotStatus = 'SCHEDULED') => ({
+  // Monday 2026-12-21 10:00 in Jakarta, unless a test sets another time.
+  const monday = new Date('2026-12-21T03:00:00Z');
+  const profile = {
+    cutoffTime: '18:00',
+    leadTimeDays: 2,
+    operatingDays: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+  };
+
+  const order = (
+    status: string,
+    slotStatus = 'SCHEDULED',
+    deliveryDate = '2030-01-01',
+    companyId: string | null = null,
+  ) => ({
     id: 'o1',
     userId: 'u1',
+    companyId,
     mode: 'PERSONAL',
     deliveryAddressId: 'a1',
     status,
@@ -65,7 +80,7 @@ describe('OrdersService status guards', () => {
     slots: [
       {
         id: 's1',
-        deliveryDate: new Date('2030-01-01'),
+        deliveryDate: new Date(deliveryDate),
         status: slotStatus,
         mealSelections: [
           { quantity: 1, menuItemId: 'm1', personLabel: null, addons: [] },
@@ -75,9 +90,12 @@ describe('OrdersService status guards', () => {
   });
 
   beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    jest.setSystemTime(monday);
     prisma = {
       order: {
         findUnique: jest.fn(),
+        findMany: jest.fn(),
         findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'o1', slots: [] }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn().mockResolvedValue(order('PENDING_PAYMENT')),
@@ -94,27 +112,30 @@ describe('OrdersService status guards', () => {
         findMany: jest.fn().mockResolvedValue([{ id: 'm1', priceMinor: 100 }]),
       },
       addon: { findMany: jest.fn().mockResolvedValue([]) },
-      companyProfile: { findFirst: jest.fn().mockResolvedValue(null) },
+      companyProfile: { findFirst: jest.fn().mockResolvedValue(profile) },
+      holiday: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(),
     };
     prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(prisma),
     );
     validation = { validate: jest.fn().mockResolvedValue(undefined) };
-    leadTime = { validate: jest.fn().mockReturnValue(true) };
     weeklyMenu = { findPicks: jest.fn().mockResolvedValue(new Map()) };
     service = new OrdersService(
       prisma as unknown as PrismaService,
       validation as unknown as OrderValidationService,
       new PricingService(),
-      leadTime as unknown as LeadTimeValidatorService,
+      new CutoffService(prisma as unknown as PrismaService),
       { getKitchenId: () => Promise.resolve('kit_1') } as KitchenService,
       weeklyMenu as unknown as WeeklyMenuService,
     );
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
 
-  afterEach(() => warn.mockRestore());
+  afterEach(() => {
+    warn.mockRestore();
+    jest.useRealTimers();
+  });
 
   describe('cancel', () => {
     it.each(['PENDING_PAYMENT', 'CONFIRMED'])(
@@ -323,6 +344,267 @@ describe('OrdersService status guards', () => {
         ConflictException,
       );
       expect(prisma.mealSelection.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('lock rule', () => {
+    const at = (jakartaTime: string) =>
+      jest.setSystemTime(new Date(`${jakartaTime}+07:00`));
+    const edit = (
+      deliveryDate: string,
+      companyId: string | null = null,
+      holidays: string[] = [],
+    ) => {
+      prisma.order.findUnique.mockResolvedValue(
+        order('CONFIRMED', 'SCHEDULED', deliveryDate, companyId),
+      );
+      prisma.holiday.findMany.mockResolvedValue(
+        holidays.map((d) => ({ date: new Date(d) })),
+      );
+      return service.editSlot(user, 'o1', 's1', { isSkipped: true });
+    };
+
+    // Dec 2026: Mon 21, Tue 22, Wed 23, Fri 18, Sun 20.
+    it.each([
+      ['personal Wednesday', '2026-12-23', null, [], '2026-12-22', '18:00'],
+      ['personal Monday', '2026-12-21', null, [], '2026-12-20', '18:00'],
+      ['office Monday', '2026-12-21', 'c1', [], '2026-12-18', '18:00'],
+      [
+        'office Tuesday after a holiday',
+        '2026-12-22',
+        'c1',
+        ['2026-12-21'],
+        '2026-12-18',
+        '18:00',
+      ],
+      [
+        'personal Friday across the year end',
+        '2027-01-01',
+        null,
+        [],
+        '2026-12-31',
+        '18:00',
+      ],
+    ])(
+      '%s: accepted a millisecond before the lock, rejected at it',
+      async (_n, delivery, companyId, holidays, lockDay, time) => {
+        at(`${lockDay}T${time}:00.000`);
+        jest.setSystemTime(Date.now() - 1);
+        await expect(
+          edit(delivery, companyId, holidays),
+        ).resolves.toBeDefined();
+
+        at(`${lockDay}T${time}:00.000`);
+        await expect(edit(delivery, companyId, holidays)).rejects.toThrow(
+          BadRequestException,
+        );
+      },
+    );
+
+    it('names the real lock time in Jakarta time', async () => {
+      at('2026-12-22T18:00:00.000');
+      await expect(edit('2026-12-23')).rejects.toThrow(
+        new BadRequestException('This day locked at 18:00 on Tue 22 Dec'),
+      );
+      at('2026-12-19T12:00:00.000');
+      await expect(edit('2026-12-23')).resolves.toBeDefined();
+      at('2026-12-18T18:00:00.000');
+      await expect(edit('2026-12-21', 'c1')).rejects.toThrow(
+        'This day locked at 18:00 on Fri 18 Dec',
+      );
+    });
+
+    it('keeps a personal Monday open on Saturday but not an office one', async () => {
+      at('2026-12-19T10:00:00.000');
+      await expect(edit('2026-12-21')).resolves.toBeDefined();
+      await expect(edit('2026-12-21', 'c1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('follows a changed cutoff time', async () => {
+      prisma.companyProfile.findFirst.mockResolvedValue({
+        ...profile,
+        cutoffTime: '16:30',
+      });
+      at('2026-12-22T16:29:59.999');
+      await expect(edit('2026-12-23')).resolves.toBeDefined();
+      at('2026-12-22T16:30:00.000');
+      await expect(edit('2026-12-23')).rejects.toThrow(
+        'This day locked at 16:30 on Tue 22 Dec',
+      );
+    });
+
+    it('judges Jakarta time whatever the server clock zone', async () => {
+      // 17:00 UTC on Tuesday is already Wednesday 00:00 in Jakarta.
+      jest.setSystemTime(new Date('2026-12-22T11:00:00Z'));
+      await expect(edit('2026-12-23')).rejects.toThrow(BadRequestException);
+      jest.setSystemTime(new Date('2026-12-22T10:59:59.999Z'));
+      await expect(edit('2026-12-23')).resolves.toBeDefined();
+    });
+
+    it('rejects an edit with no write when locked', async () => {
+      at('2026-12-22T18:00:00.000');
+      await expect(edit('2026-12-23')).rejects.toThrow(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('reads the settings and holidays once per edit', async () => {
+      await edit('2030-01-01');
+      expect(prisma.companyProfile.findFirst).toHaveBeenCalledTimes(1);
+      expect(prisma.holiday.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails clearly when there is no company profile', async () => {
+      prisma.companyProfile.findFirst.mockResolvedValue(null);
+      await expect(edit('2030-01-01')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('slot state in responses', () => {
+    const slotOf = (result: { slots: unknown[] }) =>
+      result.slots[0] as { locksAt: string; isEditable: boolean };
+
+    it('adds locksAt and isEditable on create', async () => {
+      prisma.order.create.mockResolvedValue(
+        order('PENDING_PAYMENT', 'SCHEDULED', '2026-12-23'),
+      );
+      const result = await service.create(user, {
+        mode: 'SUBSCRIPTION',
+        deliveryAddressId: 'a1',
+        deliveryWindow: { start: '11:00', end: '11:45' },
+        deliverySlots: [
+          {
+            deliveryDate: '2026-12-23',
+            mealSelections: [{ quantity: 1, menuItemId: 'm1', addonIds: [] }],
+          },
+        ],
+      });
+      expect(slotOf(result)).toMatchObject({
+        locksAt: '2026-12-22T11:00:00.000Z',
+        isEditable: true,
+        isSkipped: false,
+      });
+    });
+
+    it('validates a new plan against the loaded settings and holidays', async () => {
+      prisma.holiday.findMany.mockResolvedValue([
+        { date: new Date('2026-12-25') },
+      ]);
+      await service.create(user, {
+        mode: 'SUBSCRIPTION',
+        deliveryAddressId: 'a1',
+        deliveryWindow: { start: '11:00', end: '11:45' },
+        deliverySlots: [
+          {
+            deliveryDate: '2030-01-01',
+            mealSelections: [{ quantity: 1, menuItemId: 'm1', addonIds: [] }],
+          },
+        ],
+      });
+      expect(validation.validate).toHaveBeenCalledWith(
+        user,
+        expect.objectContaining({
+          newPlanRules: {
+            cutoffTime: '18:00',
+            leadTimeDays: 2,
+            operatingDays: profile.operatingDays,
+            holidays: new Set(['2026-12-25']),
+          },
+        }),
+      );
+      expect(prisma.companyProfile.findFirst).toHaveBeenCalledTimes(1);
+      expect(prisma.holiday.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('is editable until the lock and not from it', async () => {
+      prisma.order.findUnique.mockResolvedValue(
+        order('CONFIRMED', 'SCHEDULED', '2026-12-23'),
+      );
+      jest.setSystemTime(new Date('2026-12-22T10:59:59.999Z'));
+      expect(slotOf(await service.findOne(user, 'o1')).isEditable).toBe(true);
+      jest.setSystemTime(new Date('2026-12-22T11:00:00.000Z'));
+      expect(slotOf(await service.findOne(user, 'o1')).isEditable).toBe(false);
+    });
+
+    it('keeps a skipped slot editable so it can be restored', async () => {
+      prisma.order.findUnique.mockResolvedValue(
+        order('CONFIRMED', 'SKIPPED', '2026-12-23'),
+      );
+      expect(slotOf(await service.findOne(user, 'o1'))).toMatchObject({
+        isSkipped: true,
+        isEditable: true,
+      });
+    });
+
+    it.each(['LOCKED', 'PACKED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED'])(
+      'is not editable on a %s slot',
+      async (status) => {
+        prisma.order.findUnique.mockResolvedValue(
+          order('IN_PROGRESS', status, '2030-01-01'),
+        );
+        expect(slotOf(await service.findOne(user, 'o1')).isEditable).toBe(
+          false,
+        );
+      },
+    );
+
+    it.each(['CANCELLED', 'COMPLETED'])(
+      'is not editable on a %s order',
+      async (status) => {
+        prisma.order.findUnique.mockResolvedValue(
+          order(status, 'SCHEDULED', '2030-01-01'),
+        );
+        expect(slotOf(await service.findOne(user, 'o1')).isEditable).toBe(
+          false,
+        );
+      },
+    );
+
+    it('locks an office order on the previous working day', async () => {
+      prisma.order.findUnique.mockResolvedValue(
+        order('CONFIRMED', 'SCHEDULED', '2026-12-28', 'c1'),
+      );
+      expect(slotOf(await service.findOne(user, 'o1')).locksAt).toBe(
+        '2026-12-25T11:00:00.000Z',
+      );
+    });
+
+    it('reads the settings and holidays once for a whole list', async () => {
+      const many = (id: string) => ({
+        ...order('CONFIRMED', 'SCHEDULED', '2026-12-23'),
+        id,
+        slots: [
+          ...order('CONFIRMED', 'SCHEDULED', '2026-12-23').slots,
+          ...order('CONFIRMED', 'SCHEDULED', '2026-12-24').slots,
+        ],
+      });
+      prisma.order.findMany.mockResolvedValue([many('o1'), many('o2')]);
+      const result = await service.findMyOrders(user);
+      expect(result).toHaveLength(2);
+      expect(
+        result[1].slots.map((s) => (s as { locksAt: string }).locksAt),
+      ).toEqual(['2026-12-22T11:00:00.000Z', '2026-12-23T11:00:00.000Z']);
+      expect(prisma.companyProfile.findFirst).toHaveBeenCalledTimes(1);
+      expect(prisma.holiday.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('adds the same fields to the edited slot', async () => {
+      prisma.order.findUnique.mockResolvedValue(
+        order('CONFIRMED', 'SCHEDULED', '2026-12-23'),
+      );
+      prisma.order.findUniqueOrThrow.mockResolvedValue(
+        order('CONFIRMED', 'SKIPPED', '2026-12-23'),
+      );
+      const result = await service.editSlot(user, 'o1', 's1', {
+        isSkipped: true,
+      });
+      expect(slotOf(result)).toMatchObject({
+        locksAt: '2026-12-22T11:00:00.000Z',
+        isEditable: true,
+        isSkipped: true,
+      });
+      expect(prisma.companyProfile.findFirst).toHaveBeenCalledTimes(1);
     });
   });
 

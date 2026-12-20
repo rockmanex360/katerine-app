@@ -32,12 +32,21 @@ export function formatOperatingDays(days: string[]): string {
   return days.map((d) => DAY_LABEL[d] ?? d).join(", ");
 }
 
-export function formatLeadTime(hours: number): string {
-  if (hours % 24 === 0) {
-    const days = hours / 24;
-    return `${days} day${days === 1 ? "" : "s"}`;
-  }
-  return `${hours} hour${hours === 1 ? "" : "s"}`;
+export function formatLeadTime(days: number): string {
+  return `${days} day${days === 1 ? "" : "s"}`;
+}
+
+/** "18:00" -> "6 pm", "16:30" -> "4:30 pm". Display only. */
+export function formatCutoffTime(hhmm: string): string {
+  const [hours, minutes] = hhmm.split(":").map(Number);
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  const mins = minutes ? `:${String(minutes).padStart(2, "0")}` : "";
+  return `${hour12}${mins} ${hours < 12 ? "am" : "pm"}`;
+}
+
+/** When a customer can still change a day, for the order and account pages. */
+export function formatEditDeadline(cutoffTime: string, isOffice: boolean): string {
+  return `${formatCutoffTime(cutoffTime)} ${isOffice ? "on the working day before" : "the day before"}`;
 }
 
 export function formatAmount(priceMinor: number): string {
@@ -132,26 +141,4 @@ export function addDays(dateKey: string, days: number): string {
   const { utcDate } = toUtcParts(dateKey);
   utcDate.setUTCDate(utcDate.getUTCDate() + days);
   return toDateKey(utcDate);
-}
-
-/**
- * Mirrors LeadTimeValidatorService.earliestValidDate() exactly: rounds the
- * lead-time threshold up to the next UTC midnight (since delivery dates are
- * compared as midnight timestamps), then advances to the next operating day.
- * Day-count approximations (today + N days) drift by a day depending on the
- * current time-of-day — this doesn't.
- */
-export function earliestValidDeliveryDate(now: Date, leadTimeHours: number, operatingDays: string[]): string {
-  const thresholdMs = now.getTime() + leadTimeHours * 60 * 60 * 1000;
-  const threshold = new Date(thresholdMs);
-  const thresholdMidnight = new Date(
-    Date.UTC(threshold.getUTCFullYear(), threshold.getUTCMonth(), threshold.getUTCDate()),
-  );
-  let candidate =
-    thresholdMidnight.getTime() >= thresholdMs ? thresholdMidnight : new Date(thresholdMidnight.getTime() + 86400000);
-
-  while (!operatingDays.includes(DOW[candidate.getUTCDay()])) {
-    candidate = new Date(candidate.getTime() + 86400000);
-  }
-  return toDateKey(candidate);
 }

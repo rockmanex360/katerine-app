@@ -45,7 +45,7 @@ export class OrdersController {
 
   @ApiOperation({
     summary:
-      "Edit or skip one of an order's delivery slots, rejected past its lead-time cutoff",
+      "Edit or skip one of an order's delivery slots, rejected once the day is locked",
   })
   @Patch(':id/slots/:slotId')
   editSlot(

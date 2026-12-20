@@ -18,7 +18,7 @@ Built with **NestJS** + **Prisma** + **PostgreSQL**. This is the API layer — h
 | **Batch Presets** | Subscription packages — 5/10/20 days with per-preset discounts |
 | **Company Profile** | Company info, address, contact, operating hours (public endpoint) |
 | **Testimonials** | Customer reviews, shown on landing page (public endpoint) |
-| **Scheduling** | Scheduling engine — calculates working days, skips weekends/holidays, validates lead times |
+| **Scheduling** | Scheduling engine — calculates working days, skips weekends/holidays, decides lead time and day locks |
 | **Orders** | Create orders, manage delivery slots, edit/skip slots, cancel, view history |
 | **Pricing** | Computes order totals server-side (the server owns the price, not the frontend) |
 | **Payments** | Payment stub — placeholder for real Midtrans/Stripe integration |
@@ -82,7 +82,7 @@ A customer lands on the website, browses the menu (filtered by category), and se
 
 ### 2. Schedule deliveries
 
-After picking a plan, the customer chooses a start date. The system automatically generates valid delivery dates — skipping weekends, holidays, and respecting the lead time (orders must be placed X hours before delivery).
+After picking a plan, the customer chooses a start date. The system automatically generates valid delivery dates — skipping weekends, holidays, and respecting the lead time (a start date must be at least N days after today, and not already locked). The earliest start comes from `GET /api/scheduling/earliest-start`.
 
 Each generated date becomes a **delivery slot**. The customer can skip individual slots if they don't need a meal that day.
 
@@ -94,7 +94,7 @@ An estimated total is shown as they build the order — but the final price is a
 
 ### 4. Checkout & pay
 
-The customer reviews everything, picks a delivery address (saved in their account), and confirms the order. The server validates everything (minimum quantities, item availability, lead times), calculates the real total, and creates the order with status `PENDING_PAYMENT`.
+The customer reviews everything, picks a delivery address (saved in their account), and confirms the order. The server validates everything (minimum quantities, item availability, lead time and locked days), calculates the real total, and creates the order with status `PENDING_PAYMENT`.
 
 The customer then pays. Currently this is a stub — just a button that flips the status to `CONFIRMED`. A real payment gateway (Midtrans or Stripe) would replace this.
 
@@ -104,7 +104,9 @@ Each delivery slot has its own date. When a delivery day arrives, the admin can 
 
 ### 6. Modify future slots
 
-Before the lead time cutoff, the customer can edit a future delivery slot — skip it, change the meal selection, or update addons. The server re-validates and re-calculates the price.
+Until the day locks, the customer can edit a future delivery slot — skip it, change the meal selection, or update addons. The server re-validates and re-calculates the price.
+
+A personal order locks a day at the cutoff time (18:00 by default) on the evening before. An office order locks it on the previous working day. All times are Jakarta time. The server tells the client which slots are still editable.
 
 ### 7. Track & reorder
 
