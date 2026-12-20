@@ -1,12 +1,17 @@
 import {
+  ArrayNotEmpty,
   IsArray,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
   IsString,
+  Matches,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { Prisma } from '@prisma/client';
+import { DAY_NAMES } from '../../scheduling/date.util';
 
 export class UpdateCompanyProfileDto {
   @IsOptional()
@@ -37,13 +42,21 @@ export class UpdateCompanyProfileDto {
   @IsObject()
   contact?: Prisma.InputJsonValue;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsArray()
-  @IsString({ each: true })
+  @ArrayNotEmpty()
+  @IsIn(DAY_NAMES, { each: true })
   operatingDays?: string[];
 
-  @IsOptional()
+  // These columns cannot be null, so null is rejected here, not just undefined.
+  @ValidateIf((_, value) => value !== undefined)
   @IsInt()
   @Min(0)
-  leadTimeHours?: number;
+  leadTimeDays?: number;
+
+  // Jakarta time, 24-hour HH:MM.
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  cutoffTime?: string;
 }

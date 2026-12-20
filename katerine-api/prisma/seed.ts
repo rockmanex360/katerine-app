@@ -81,7 +81,8 @@ async function main() {
       address: cp.address,
       contact: cp.contact,
       operatingDays: cp.operatingDays,
-      leadTimeHours: cp.deliveryCutoff.leadTimeHours,
+      leadTimeDays: cp.deliveryCutoff.leadTimeDays,
+      cutoffTime: cp.deliveryCutoff.cutoffTime,
     },
     update: {
       name: cp.name,
@@ -92,7 +93,8 @@ async function main() {
       address: cp.address,
       contact: cp.contact,
       operatingDays: cp.operatingDays,
-      leadTimeHours: cp.deliveryCutoff.leadTimeHours,
+      leadTimeDays: cp.deliveryCutoff.leadTimeDays,
+      cutoffTime: cp.deliveryCutoff.cutoffTime,
     },
   });
 

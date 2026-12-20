@@ -31,7 +31,8 @@ model CompanyProfile {
   address       Json
   contact       Json
   operatingDays String[]
-  leadTimeHours Int
+  leadTimeDays  Int      @default(2)
+  cutoffTime    String   @default("18:00")
 }
 
 model Testimonial {

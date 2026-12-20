@@ -5,10 +5,10 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { OrderStatus, SlotStatus } from '@prisma/client';
+import { OrderStatus, Prisma, SlotStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { KitchenService } from '../kitchen/kitchen.service';
-import { LeadTimeValidatorService } from '../scheduling/lead-time-validator.service';
+import { CutoffRules, CutoffService } from '../scheduling/cutoff.service';
 import { CurrentUserPayload } from '../auth/decorators/current-user.decorator';
 import {
   OrderValidationService,
@@ -28,7 +28,11 @@ import {
   ORDER_TRANSITIONS,
   planStatusAfter,
 } from './order-status';
-import { dateKey, toUtcMidnight } from '../scheduling/date.util';
+import {
+  dateKey,
+  formatJakartaTime,
+  toUtcMidnight,
+} from '../scheduling/date.util';
 import { WeeklyMenuService } from '../weekly-menu/weekly-menu.service';
 
 const ORDER_INCLUDE = {
@@ -39,16 +43,7 @@ const ORDER_INCLUDE = {
   },
 } as const;
 
-// The web app still reads isSkipped. The slot status is the only stored truth.
-function withSkipFlag<T extends { slots: { status: SlotStatus }[] }>(order: T) {
-  return {
-    ...order,
-    slots: order.slots.map((s) => ({
-      ...s,
-      isSkipped: s.status === 'SKIPPED',
-    })),
-  };
-}
+type OrderWithSlots = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 
 interface SelectionShape {
   personLabel?: string;
@@ -65,7 +60,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly validation: OrderValidationService,
     private readonly pricing: PricingService,
-    private readonly leadTimeValidator: LeadTimeValidatorService,
+    private readonly cutoff: CutoffService,
     private readonly kitchen: KitchenService,
     private readonly weeklyMenu: WeeklyMenuService,
   ) {}
@@ -82,9 +77,11 @@ export class OrdersService {
     const deliverySlots = await this.fillPicks(dto);
     const { menuItemMap, addonMap } = await this.loadCatalog(deliverySlots);
 
+    const rules = await this.cutoff.load();
     await this.validation.validate(user, {
       mode: dto.mode,
       deliveryAddressId: dto.deliveryAddressId,
+      newPlanRules: rules,
       slots: deliverySlots.map((s) => ({
         deliveryDate: new Date(s.deliveryDate),
         isSkipped: s.isSkipped ?? false,
@@ -154,20 +151,18 @@ export class OrdersService {
       },
       include: ORDER_INCLUDE,
     });
-    return withSkipFlag(order);
+    return this.withSlotState(order, rules, new Date());
   }
 
-  findMyOrders(user: CurrentUserPayload) {
-    // Full ORDER_INCLUDE (same shape as findOne) so the FE can derive
-    // packs/day, active-day counts, and next-delivery date client-side
-    // without an N+1 call per list row.
-    return this.prisma.order
-      .findMany({
-        where: { userId: user.id },
-        orderBy: { createdAt: 'desc' },
-        include: ORDER_INCLUDE,
-      })
-      .then((orders) => orders.map(withSkipFlag));
+  async findMyOrders(user: CurrentUserPayload) {
+    const orders = await this.prisma.order.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+      include: ORDER_INCLUDE,
+    });
+    const rules = await this.cutoff.load();
+    const now = new Date();
+    return orders.map((o) => this.withSlotState(o, rules, now));
   }
 
   async findOne(user: CurrentUserPayload, id: string) {
@@ -178,7 +173,7 @@ export class OrdersService {
     if (!order || !this.isOwner(user, order)) {
       throw new NotFoundException('Order not found');
     }
-    return withSkipFlag(order);
+    return this.withSlotState(order, await this.cutoff.load(), new Date());
   }
 
   async editSlot(
@@ -209,16 +204,17 @@ export class OrdersService {
       );
     }
 
-    const leadTimeHours =
-      (await this.prisma.companyProfile.findFirst())?.leadTimeHours ?? 0;
-    if (
-      !this.leadTimeValidator.validate(
-        targetSlot.deliveryDate,
-        new Date(),
-        leadTimeHours,
-      )
-    ) {
-      throw new BadRequestException('Cannot edit a slot past its cutoff');
+    const rules = await this.cutoff.load();
+    const now = new Date();
+    const locksAt = this.cutoff.locksAt(
+      rules,
+      targetSlot.deliveryDate,
+      !!order.companyId,
+    );
+    if (now >= locksAt) {
+      throw new BadRequestException(
+        `This day locked at ${formatJakartaTime(locksAt)}`,
+      );
     }
 
     const nextStatus: SlotStatus =
@@ -264,15 +260,10 @@ export class OrdersService {
           },
     );
 
-    // The target slot's own lead-time cutoff was already enforced above;
-    // re-checking every untouched slot here would reject the edit the
-    // instant any of them drifts inside the cutoff window with the passage
-    // of time, even though this request isn't changing them.
     await this.validation.validate(user, {
       mode: order.mode,
       deliveryAddressId: order.deliveryAddressId,
       slots: mergedSlots,
-      skipLeadTimeCheck: true,
     });
 
     const { menuItemMap, addonMap } = await this.loadCatalog(mergedSlots);
@@ -335,12 +326,11 @@ export class OrdersService {
           },
         },
       });
-      return withSkipFlag(
-        await tx.order.findUniqueOrThrow({
-          where: { id: orderId },
-          include: ORDER_INCLUDE,
-        }),
-      );
+      const updated = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: ORDER_INCLUDE,
+      });
+      return this.withSlotState(updated, rules, now);
     });
   }
 
@@ -489,6 +479,31 @@ export class OrdersService {
     });
     if (errors.length > 0) throw new BadRequestException({ message: errors });
     return slots;
+  }
+
+  // isSkipped is derived from the slot status, the only stored truth.
+  // isEditable is the server's decision, so clients never compute locks.
+  private withSlotState(order: OrderWithSlots, rules: CutoffRules, now: Date) {
+    const orderEditable = EDITABLE_ORDER_STATUSES.includes(order.status);
+    return {
+      ...order,
+      slots: order.slots.map((s) => {
+        const locksAt = this.cutoff.locksAt(
+          rules,
+          s.deliveryDate,
+          !!order.companyId,
+        );
+        return {
+          ...s,
+          isSkipped: s.status === 'SKIPPED',
+          locksAt: locksAt.toISOString(),
+          isEditable:
+            orderEditable &&
+            EDITABLE_SLOT_STATUSES.includes(s.status) &&
+            now < locksAt,
+        };
+      }),
+    };
   }
 
   private statusLabel(status: OrderStatus): string {

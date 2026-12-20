@@ -9,7 +9,7 @@ import { useAuthStore } from "@/store/authStore";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { estimateTotal } from "@/lib/pricing";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatEditDeadline } from "@/lib/format";
 import type { Address, Addon, MenuItem, OrderMode } from "@/lib/types";
 
 const DELIVERY_WINDOWS = [
@@ -24,6 +24,8 @@ interface OrderSummaryProps {
   mains: MenuItem[];
   addons: Addon[];
   addresses: Address[];
+  cutoffTime: string;
+  isOffice: boolean;
 }
 
 export function OrderSummary({
@@ -33,6 +35,8 @@ export function OrderSummary({
   mains,
   addons,
   addresses,
+  cutoffTime,
+  isOffice,
 }: OrderSummaryProps) {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
@@ -178,7 +182,7 @@ export function OrderSummary({
         </p>
       )}
       <p className="-mt-1 text-center text-[11.5px] text-ink-muted">
-        You can still edit or skip any day until 6 pm the evening before.
+        You can still edit or skip any day until {formatEditDeadline(cutoffTime, isOffice)}.
       </p>
     </Card>
   );

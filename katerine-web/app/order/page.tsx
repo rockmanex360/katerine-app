@@ -7,7 +7,8 @@ import { getMenu } from "@/lib/api/menu";
 import { getAddons } from "@/lib/api/addons";
 import { getCompanyProfile } from "@/lib/api/companyProfile";
 import { getMyAddresses } from "@/lib/api/addresses";
-import { previewSchedule } from "@/lib/api/scheduling";
+import { getEarliestStart, previewSchedule } from "@/lib/api/scheduling";
+import { getMe } from "@/lib/api/auth";
 import { useOrderStore } from "@/store/orderStore";
 import { useAuthStore } from "@/store/authStore";
 import { PageLoading, PageError } from "@/components/ui/PageState";
@@ -17,7 +18,7 @@ import { StartDateCard } from "@/components/order/StartDateCard";
 import { SlotList } from "@/components/order/SlotList";
 import { BulkCard } from "@/components/order/BulkCard";
 import { OrderSummary } from "@/components/order/OrderSummary";
-import { earliestValidDeliveryDate, snapWeekendToMonday } from "@/lib/format";
+import { snapWeekendToMonday } from "@/lib/format";
 import { isBulkPreset } from "@/lib/presetCopy";
 import type { BatchPreset } from "@/lib/types";
 
@@ -31,6 +32,11 @@ export default function OrderBuilderPage() {
 
   const user = useAuthStore((s) => s.user);
   const { data: addresses } = useApi(() => (user ? getMyAddresses() : Promise.resolve([])), [user?.id]);
+  const { data: me, loading: meLoading, error: meError } = useApi(
+    () => (user ? getMe() : Promise.resolve(null)),
+    [user?.id],
+  );
+  const { data: earliestStart, loading: startLoading, error: startError } = useApi(getEarliestStart);
 
   const [scheduleError, setScheduleError] = useState<string | null>(null);
 
@@ -77,15 +83,16 @@ export default function OrderBuilderPage() {
     if (keptDate) void buildSchedule(preset.id, keptDate);
   }
 
-  const loading = profileLoading || presetsLoading || mainsLoading || addonsLoading;
+  const loading = profileLoading || presetsLoading || mainsLoading || addonsLoading || meLoading || startLoading;
 
   if (loading) return <PageLoading />;
-  if (profileError || presetsError || !profile || !presets) {
+  if (profileError || presetsError || meError || startError || !profile || !presets || !earliestStart) {
     return <PageError message="Couldn't load the order builder. Try refreshing." />;
   }
 
   const selectedPreset = presets.find((p) => p.id === presetId) ?? presets[0];
-  const minDate = earliestValidDeliveryDate(new Date(), profile.leadTimeHours, profile.operatingDays);
+  const isOffice = !!me?.companyId;
+  const minDate = isOffice ? earliestStart.office : earliestStart.personal;
 
   return (
     <Container className="flex flex-col gap-6 pt-[52px] pb-20">
@@ -111,7 +118,7 @@ export default function OrderBuilderPage() {
       <StartDateCard
         value={startDate}
         minDate={minDate}
-        leadTimeHours={profile.leadTimeHours}
+        leadTimeDays={profile.leadTimeDays}
         onChange={handleDateChange}
       />
 
@@ -137,6 +144,8 @@ export default function OrderBuilderPage() {
           mains={mains ?? []}
           addons={addons ?? []}
           addresses={addresses ?? []}
+          cutoffTime={profile.cutoffTime}
+          isOffice={isOffice}
         />
       </div>
     </Container>

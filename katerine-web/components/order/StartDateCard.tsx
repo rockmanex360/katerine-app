@@ -5,11 +5,11 @@ import { formatLeadTime } from "@/lib/format";
 interface StartDateCardProps {
   value: string | null;
   minDate: string;
-  leadTimeHours: number;
+  leadTimeDays: number;
   onChange: (date: string) => void;
 }
 
-export function StartDateCard({ value, minDate, leadTimeHours, onChange }: StartDateCardProps) {
+export function StartDateCard({ value, minDate, leadTimeDays, onChange }: StartDateCardProps) {
   return (
     <Card className="flex flex-wrap items-center gap-4 px-5 py-4">
       <div className="flex items-center gap-3">
@@ -23,8 +23,7 @@ export function StartDateCard({ value, minDate, leadTimeHours, onChange }: Start
         />
       </div>
       <p className="text-xs text-ink-muted">
-        Lead time {formatLeadTime(leadTimeHours)} — earlier dates are disabled. Weekend starts snap to
-        Monday.
+        First delivery: {formatLeadTime(leadTimeDays)} ahead or later. Weekend starts move to Monday.
       </p>
     </Card>
   );

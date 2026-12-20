@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import type { PreviewScheduleRequest, PreviewScheduleResponse } from "@/lib/types";
+import type { EarliestStartResponse, PreviewScheduleRequest, PreviewScheduleResponse } from "@/lib/types";
 
 export function previewSchedule(
   body: PreviewScheduleRequest,
@@ -9,4 +9,8 @@ export function previewSchedule(
     body,
     anonymous: true,
   });
+}
+
+export function getEarliestStart(): Promise<EarliestStartResponse> {
+  return apiFetch<EarliestStartResponse>("/scheduling/earliest-start", { anonymous: true });
 }

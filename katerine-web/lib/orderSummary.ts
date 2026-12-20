@@ -1,4 +1,4 @@
-import { dateChipParts, earliestValidDeliveryDate, todayDateKey } from "./format";
+import { dateChipParts, todayDateKey } from "./format";
 import type { MenuItem, Order, DeliverySlot, OrderStatus } from "./types";
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
@@ -36,21 +36,6 @@ export function slotStatusLabel(order: Order, slot: DeliverySlot): string {
   if (slot.isSkipped) return "Skipped";
   if (slot.status === "DELIVERED") return "Delivered";
   return "Upcoming";
-}
-
-/**
- * Server is still the source of truth (PATCH rejects past-cutoff edits) —
- * this only avoids showing Edit/Skip controls the server would reject.
- */
-export function slotIsEditable(
-  order: Order,
-  slot: DeliverySlot,
-  leadTimeHours: number,
-  operatingDays: string[],
-): boolean {
-  if (order.status === "CANCELLED" || slot.status === "DELIVERED") return false;
-  const cutoffDate = earliestValidDeliveryDate(new Date(), leadTimeHours, operatingDays);
-  return slot.deliveryDate.slice(0, 10) >= cutoffDate;
 }
 
 export function slotMealSummary(slot: DeliverySlot, menuById: Map<string, MenuItem>): string {

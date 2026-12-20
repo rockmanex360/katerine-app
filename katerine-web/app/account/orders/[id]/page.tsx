@@ -17,6 +17,7 @@ import { PageLoading, PageError } from "@/components/ui/PageState";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { SlotRow } from "@/components/account/SlotRow";
 import { ORDER_STATUS_LABELS, packsPerDay } from "@/lib/orderSummary";
+import { formatEditDeadline } from "@/lib/format";
 import type { CreateSelectionRequest } from "@/lib/types";
 
 export default function OrderDetailPage() {
@@ -116,8 +117,6 @@ export default function OrderDetailPage() {
             slot={slot}
             mains={mains ?? []}
             addons={addons ?? []}
-            leadTimeHours={profile?.leadTimeHours ?? 0}
-            operatingDays={profile?.operatingDays ?? []}
             onSkipToggle={handleSkipToggle}
             onSaveEdit={handleSaveEdit}
           />
@@ -125,7 +124,9 @@ export default function OrderDetailPage() {
       </div>
 
       <p className="text-xs text-ink-muted">
-        Past deliveries are locked. Upcoming days can be edited or skipped until 6 pm the evening before.
+        Past deliveries are locked.
+        {profile &&
+          ` Upcoming days can be edited or skipped until ${formatEditDeadline(profile.cutoffTime, !!order.companyId)}.`}
       </p>
     </Container>
   );
