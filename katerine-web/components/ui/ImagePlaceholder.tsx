@@ -7,6 +7,7 @@ const TONES = {
   fog: "bg-placeholder-fog",
   oat: "bg-placeholder-oat",
   linen: "bg-placeholder-linen",
+  forest: "bg-brand-deep",
 };
 
 interface ImagePlaceholderProps {

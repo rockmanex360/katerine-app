@@ -31,6 +31,12 @@
   /* Call to action */
   --color-cta: #b5561b;
   --color-cta-hover: #9a4614;
+  --color-cta-tint: #fbe9dd;
+
+  /* Dark surfaces */
+  --color-bezel: #161817;
+  --color-brand-deep: #2a4a3d;
+  --color-on-brand: #f4f1ec;
 
   /* Plans: dot, tint, readable text */
   --color-plan-protein: #c85a28;
@@ -73,6 +79,25 @@
   --shadow-floating: 0 8px 28px rgb(35 38 37 / 0.12);
 
   --ease-out-soft: cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-marquee: marquee 48s linear infinite;
+  --animate-reveal: reveal 200ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
   --default-transition-duration: 150ms;
   --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -140,6 +165,12 @@
   transition-timing-function: var(--ease-out-soft);
   &:active:not(:disabled) {
     transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
   }
 }
 
