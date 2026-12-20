@@ -1,4 +1,4 @@
-import { PillTab } from "@/components/ui/PillTab";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
 const CATEGORIES = [
   { value: "MAIN", label: "Main" },
@@ -13,13 +13,5 @@ export function CategoryTabs({
   value: string;
   onChange: (category: string) => void;
 }) {
-  return (
-    <div className="flex gap-2">
-      {CATEGORIES.map((c) => (
-        <PillTab key={c.value} active={value === c.value} onClick={() => onChange(c.value)}>
-          {c.label}
-        </PillTab>
-      ))}
-    </div>
-  );
+  return <SegmentedControl label="Menu section" options={CATEGORIES} value={value} onChange={onChange} className="self-start" />;
 }

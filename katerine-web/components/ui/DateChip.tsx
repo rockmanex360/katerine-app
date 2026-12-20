@@ -6,8 +6,8 @@ export function DateChip({ date, skipped = false }: { date: string; skipped?: bo
   return (
     <div
       className={cx(
-        "flex w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg py-2 font-mono",
-        skipped ? "bg-skip-chip-bg text-skip-chip-text" : "bg-green-soft text-green-deep",
+        "flex w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-control py-2 font-mono",
+        skipped ? "bg-skip-chip-bg text-skip-chip-text" : "bg-brand-tint text-brand",
       )}
     >
       <span className="text-[11px] font-extrabold tracking-[0.1em]">{dow}</span>

@@ -1,8 +1,9 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useState } from "react";
 import { Card } from "@/components/ui/Card";
-import { Eyebrow } from "@/components/ui/Eyebrow";
+import { Label } from "@/components/ui/Label";
 import { Avatar } from "@/components/ui/Avatar";
 import { cx } from "@/lib/cx";
 import type { Testimonial } from "@/lib/types";
@@ -23,9 +24,10 @@ export function Testimonials({ testimonials }: { testimonials: Testimonial[] }) 
       <Card className="grid grid-cols-1 gap-10 px-8 py-10 lg:grid-cols-[1fr_420px] lg:gap-14 lg:px-14 lg:py-[52px]">
         <div className="flex flex-col gap-5">
           <div className="flex items-center gap-3">
-            <span className="text-[17px] tracking-[2px] text-star" aria-hidden="true">
-              {"★".repeat(current.rating)}
-              <span className="text-ink-14">{"★".repeat(5 - current.rating)}</span>
+            <span className="flex gap-0.5 text-plan-everyday" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Icon key={n} name="star" size={16} className={n > current.rating ? "text-line-strong" : ""} />
+              ))}
             </span>
             <span className="text-[13px] text-ink-muted">{current.rating.toFixed(1)} / 5</span>
           </div>
@@ -45,17 +47,17 @@ export function Testimonials({ testimonials }: { testimonials: Testimonial[] }) 
               type="button"
               onClick={() => go(-1)}
               aria-label="Previous testimonial"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-ink-14 text-ink hover:border-sage"
+              className="flex press h-11 w-11 items-center justify-center rounded-full border border-line-strong text-ink hover:border-brand"
             >
-              ←
+              <Icon name="arrow-left" size={16} />
             </button>
             <button
               type="button"
               onClick={() => go(1)}
               aria-label="Next testimonial"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-ink-14 text-ink hover:border-sage"
+              className="flex press h-11 w-11 items-center justify-center rounded-full border border-line-strong text-ink hover:border-brand"
             >
-              →
+              <Icon name="arrow-right" size={16} />
             </button>
             <div className="flex items-center gap-1.5">
               {testimonials.map((t, i) => (
@@ -65,8 +67,8 @@ export function Testimonials({ testimonials }: { testimonials: Testimonial[] }) 
                   aria-label={`Show testimonial ${i + 1}`}
                   onClick={() => setIndex(i)}
                   className={cx(
-                    "h-2 w-2 rounded-full",
-                    i === index ? "bg-sage-deep" : "bg-ink-16",
+                    "h-2.5 w-2.5 rounded-full",
+                    i === index ? "bg-brand" : "bg-line-strong",
                   )}
                 />
               ))}
@@ -75,12 +77,12 @@ export function Testimonials({ testimonials }: { testimonials: Testimonial[] }) 
         </div>
 
         <div className="flex flex-col gap-4">
-          <Eyebrow>Trusted By Teams At</Eyebrow>
+          <Label>Trusted by teams at</Label>
           <div className="grid grid-cols-2 gap-3">
             {TRUSTED_BY.map((name) => (
               <div
                 key={name}
-                className="rounded-sm bg-cream-panel px-4 py-3.5 text-center text-[13.5px] font-bold text-neutral-text"
+                className="rounded-field bg-surface-sunken px-4 py-3.5 text-center text-[13.5px] font-bold text-ink-muted"
               >
                 {name}
               </div>

@@ -4,7 +4,7 @@ export function PageLoading({ label = "Loading…" }: { label?: string }) {
 
 export function PageError({ message }: { message: string }) {
   return (
-    <div className="mx-8 my-24 rounded-md border border-red-text/20 bg-red-soft px-5 py-4 text-center text-[13.5px] text-red-text">
+    <div className="mx-8 my-24 rounded-control border border-danger/20 bg-danger-tint px-5 py-4 text-center text-[13.5px] text-danger">
       {message}
     </div>
   );

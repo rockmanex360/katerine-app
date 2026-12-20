@@ -6,8 +6,22 @@ datasource db {
   provider = "postgresql"
 }
 
+model Kitchen {
+  id             String           @id @default(cuid())
+  name           String
+  createdAt      DateTime         @default(now())
+  companyProfile CompanyProfile[]
+  menuItems      MenuItem[]
+  addons         Addon[]
+  batchPresets   BatchPreset[]
+  holidays       Holiday[]
+  orders         Order[]
+}
+
 model CompanyProfile {
   id            String   @id @default(cuid())
+  kitchenId     String
+  kitchen       Kitchen  @relation(fields: [kitchenId], references: [id])
   name          String
   tagline       String
   description   String
@@ -67,26 +81,38 @@ model Address {
 }
 
 model MenuItem {
-  id          String   @id @default(cuid())
+  id          String       @id @default(cuid())
+  kitchenId   String
+  kitchen     Kitchen      @relation(fields: [kitchenId], references: [id])
   name        String
   description String
-  category    String
+  category    MenuCategory
+  cuisine     Cuisine?
+  planGoal    PlanGoal?
   priceMinor  Int
   imageUrl    String?
   tags        String[]
-  isAvailable Boolean  @default(true)
+  isAvailable Boolean      @default(true)
+
+  @@index([kitchenId])
 }
 
 model Addon {
   id          String  @id @default(cuid())
+  kitchenId   String
+  kitchen     Kitchen @relation(fields: [kitchenId], references: [id])
   name        String
   priceMinor  Int
   category    String
   isAvailable Boolean @default(true)
+
+  @@index([kitchenId])
 }
 
 model BatchPreset {
   id              String  @id @default(cuid())
+  kitchenId       String
+  kitchen         Kitchen @relation(fields: [kitchenId], references: [id])
   label           String
   workingDays     Int
   discountPercent Float
@@ -96,31 +122,43 @@ model BatchPreset {
 
 model Holiday {
   id          String   @id @default(cuid())
+  kitchenId   String
+  kitchen     Kitchen  @relation(fields: [kitchenId], references: [id])
   date        DateTime @db.Date
   description String
+
+  @@index([kitchenId])
 }
 
 model Order {
   id                String         @id @default(cuid())
+  kitchenId         String
+  kitchen           Kitchen        @relation(fields: [kitchenId], references: [id])
   userId            String
   user              User           @relation(fields: [userId], references: [id])
   companyId         String?
   company           Company?       @relation(fields: [companyId], references: [id])
   mode              OrderMode
+  mealPeriod        MealPeriod     @default(LUNCH)
+  planGoal          PlanGoal?
+  startDate         DateTime       @db.Date
   presetId          String?
   preset            BatchPreset?   @relation(fields: [presetId], references: [id])
   deliveryAddressId String
   deliveryStart     String
   deliveryEnd       String
   status            OrderStatus    @default(PENDING_PAYMENT)
+  planStatus        PlanStatus     @default(ACTIVE)
   currency          String         @default("IDR")
   subtotalMinor     Int
   discountMinor     Int            @default(0)
   totalMinor        Int
   slots             DeliverySlot[]
+  statusEvents      StatusEvent[]
   createdAt         DateTime       @default(now())
 
   @@index([userId])
+  @@index([kitchenId])
 }
 
 model DeliverySlot {
@@ -129,18 +167,37 @@ model DeliverySlot {
   order          Order           @relation(fields: [orderId], references: [id])
   deliveryDate   DateTime
   status         SlotStatus      @default(SCHEDULED)
-  isSkipped      Boolean         @default(false)
   mealSelections MealSelection[]
+  statusEvents   StatusEvent[]
+
+  @@index([orderId])
+}
+
+// Append-only log of order and slot status changes. A row with a null slotId
+// is an order change. The actor is kept as a plain id so the history survives
+// user deletion; a null actorId means the system made the change.
+model StatusEvent {
+  id         String        @id @default(cuid())
+  orderId    String
+  order      Order         @relation(fields: [orderId], references: [id])
+  slotId     String?
+  slot       DeliverySlot? @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  actorId    String?
+  actorRole  ActorRole
+  fromStatus String?
+  toStatus   String
+  reason     String?
+  createdAt  DateTime      @default(now())
 
   @@index([orderId])
 }
 
 model MealSelection {
-  id                 String          @id @default(cuid())
+  id                 String           @id @default(cuid())
   slotId             String
-  slot               DeliverySlot    @relation(fields: [slotId], references: [id])
+  slot               DeliverySlot     @relation(fields: [slotId], references: [id])
   personLabel        String?
-  quantity           Int             @default(1)
+  quantity           Int              @default(1)
   menuItemId         String
   menuItemPriceMinor Int
   addons             SelectionAddon[]
@@ -177,6 +234,47 @@ enum OrderStatus {
 
 enum SlotStatus {
   SCHEDULED
+  LOCKED
+  PACKED
   OUT_FOR_DELIVERY
   DELIVERED
+  FAILED
+  SKIPPED
+}
+
+enum PlanStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum MealPeriod {
+  LUNCH
+  DINNER
+}
+
+enum PlanGoal {
+  HIGH_PROTEIN
+  SLIMMING
+  PRENATAL
+  EVERYDAY
+}
+
+enum Cuisine {
+  INDONESIAN
+  WESTERN
+  JAPANESE
+  CHINESE
+}
+
+enum MenuCategory {
+  MAIN
+  SIDE
+  DRINK
+}
+
+enum ActorRole {
+  CUSTOMER
+  ADMIN
+  SYSTEM
 }

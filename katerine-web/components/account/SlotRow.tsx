@@ -67,7 +67,7 @@ export function SlotRow({
 
   if (editing) {
     return (
-      <div className="flex flex-col gap-3 border-b border-ink-06 py-3.5">
+      <div className="flex flex-col gap-3 border-b border-line py-3.5">
         <div className="flex items-center gap-3">
           <span className="w-[92px] shrink-0 font-mono text-xs text-ink-muted">
             {formatMonoDate(slot.deliveryDate)}
@@ -76,13 +76,13 @@ export function SlotRow({
         </div>
         <div className="flex flex-col gap-2">
           {draft.map((sel, i) => (
-            <div key={i} className="flex flex-col gap-2 rounded-md bg-cream-soft px-3 py-2.5">
+            <div key={i} className="flex flex-col gap-2 rounded-control bg-surface-sunken px-3 py-2.5">
               <select
                 value={sel.menuItemId}
                 onChange={(e) =>
                   setDraft((d) => d.map((s, j) => (j === i ? { ...s, menuItemId: e.target.value } : s)))
                 }
-                className="rounded-xs border border-ink-10 bg-white px-2 py-1.5 text-[12.5px] font-semibold text-ink"
+                className="rounded-segment border border-line bg-surface px-2 py-1.5 text-[12.5px] font-semibold text-ink"
               >
                 {mains.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -132,7 +132,7 @@ export function SlotRow({
   return (
     <div
       className={cx(
-        "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-ink-06 py-3.5",
+        "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line py-3.5",
         dimmed && "opacity-60",
       )}
     >
@@ -148,14 +148,14 @@ export function SlotRow({
           <button
             type="button"
             onClick={startEdit}
-            className="rounded-pill border border-ink-14 px-3 py-1.5 text-[11.5px] font-semibold text-ink hover:border-sage"
+            className="rounded-pill border border-line-strong px-3 py-1.5 text-[11.5px] font-semibold text-ink hover:border-brand"
           >
             Edit
           </button>
           <button
             type="button"
             onClick={() => onSkipToggle(slot.id, true)}
-            className="rounded-pill border border-ink-14 px-3 py-1.5 text-[11.5px] font-semibold text-ink hover:border-red-text hover:text-red-text"
+            className="rounded-pill border border-line-strong px-3 py-1.5 text-[11.5px] font-semibold text-ink hover:border-danger hover:text-danger"
           >
             Skip
           </button>
@@ -165,7 +165,7 @@ export function SlotRow({
         <button
           type="button"
           onClick={() => onSkipToggle(slot.id, false)}
-          className="rounded-pill border border-sage px-3 py-1.5 text-[11.5px] font-semibold text-green-text hover:bg-green-soft"
+          className="rounded-pill border border-brand px-3 py-1.5 text-[11.5px] font-semibold text-brand hover:bg-brand-tint"
         >
           Restore
         </button>

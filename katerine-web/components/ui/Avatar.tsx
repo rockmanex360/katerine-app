@@ -22,7 +22,7 @@ export function Avatar({
   return (
     <div
       className={cx(
-        "flex shrink-0 items-center justify-center rounded-full bg-green-soft font-bold text-green-text",
+        "flex shrink-0 items-center justify-center rounded-full bg-brand-tint font-bold text-brand",
         className,
       )}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}

@@ -28,7 +28,7 @@ export default function MyOrdersPage() {
   return (
     <Container size="narrow" className="flex flex-col gap-8 pt-[52px] pb-20">
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-extrabold text-ink">My orders</h1>
+        <h1 className="text-ink">My orders</h1>
         <p className="text-[15px] text-ink-soft">
           Track deliveries, edit upcoming days, and download invoices.
         </p>
@@ -41,7 +41,7 @@ export default function MyOrdersPage() {
       ) : (
         <div className="flex flex-col gap-5">
           {(orders ?? []).length === 0 ? (
-            <p className="rounded-xl bg-white px-6 py-12 text-center text-sm text-ink-muted shadow-card">
+            <p className="rounded-card bg-surface px-6 py-12 text-center text-sm text-ink-muted border border-line">
               No orders yet — start one from the menu.
             </p>
           ) : (

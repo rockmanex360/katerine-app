@@ -6,7 +6,18 @@ export type OrderStatus =
   | "IN_PROGRESS"
   | "COMPLETED"
   | "CANCELLED";
-export type SlotStatus = "SCHEDULED" | "OUT_FOR_DELIVERY" | "DELIVERED";
+export type SlotStatus =
+  | "SCHEDULED"
+  | "LOCKED"
+  | "PACKED"
+  | "OUT_FOR_DELIVERY"
+  | "DELIVERED"
+  | "FAILED"
+  | "SKIPPED";
+export type PlanStatus = "ACTIVE" | "PAUSED" | "ENDED";
+export type MealPeriod = "LUNCH" | "DINNER";
+export type PlanGoal = "HIGH_PROTEIN" | "SLIMMING" | "PRENATAL" | "EVERYDAY";
+export type Cuisine = "INDONESIAN" | "WESTERN" | "JAPANESE" | "CHINESE";
 export type MenuCategory = "MAIN" | "SIDE" | "DRINK";
 
 export interface CompanyProfile {
@@ -44,6 +55,8 @@ export interface MenuItem {
   name: string;
   description: string;
   category: MenuCategory | string;
+  cuisine: Cuisine | null;
+  planGoal: PlanGoal | null;
   priceMinor: number;
   imageUrl: string | null;
   tags: string[];
@@ -170,6 +183,10 @@ export interface Order {
   userId: string;
   companyId: string | null;
   mode: OrderMode;
+  mealPeriod: MealPeriod;
+  planGoal: PlanGoal | null;
+  startDate: string;
+  planStatus: PlanStatus;
   presetId: string | null;
   preset: { id: string; label: string; discountPercent: number } | null;
   deliveryAddressId: string;
@@ -199,6 +216,8 @@ export interface CreateSlotRequest {
 
 export interface CreateOrderRequest {
   mode: OrderMode;
+  mealPeriod?: MealPeriod;
+  planGoal?: PlanGoal;
   presetId?: string;
   deliveryAddressId: string;
   deliveryWindow: DeliveryWindow;

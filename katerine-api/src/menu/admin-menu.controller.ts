@@ -2,9 +2,11 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -14,6 +16,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { MenuService } from './menu.service';
 import { CreateMenuItemDto } from './dto/create-menu-item.dto';
 import { UpdateMenuItemDto } from './dto/update-menu-item.dto';
+import { MenuQueryDto } from './dto/menu-query.dto';
 
 @ApiTags('admin-menu')
 @ApiBearerAuth()
@@ -22,6 +25,14 @@ import { UpdateMenuItemDto } from './dto/update-menu-item.dto';
 @Controller('admin/menu')
 export class AdminMenuController {
   constructor(private readonly service: MenuService) {}
+
+  @ApiOperation({
+    summary: 'List every menu item, including unavailable ones (admin only)',
+  })
+  @Get()
+  findAll(@Query() query: MenuQueryDto) {
+    return this.service.findAll(query);
+  }
 
   @ApiOperation({ summary: 'Create a new menu item (admin only)' })
   @Post()

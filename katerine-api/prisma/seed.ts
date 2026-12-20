@@ -2,7 +2,7 @@ import * as dotenv from 'dotenv';
 import * as path from 'path';
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
-import { PrismaClient } from '@prisma/client';
+import { Cuisine, MealPeriod, MenuCategory, PlanGoal, PlanStatus, PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import * as bcrypt from 'bcryptjs';
@@ -20,6 +20,7 @@ const LEGACY_ORDER_IDS = ['ord_1001', 'ord_2002'];
 async function deleteOrderCascade(orderId: string) {
   const existing = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true } });
   if (!existing) return;
+  await prisma.statusEvent.deleteMany({ where: { orderId } });
   const slotIds = (await prisma.deliverySlot.findMany({ where: { orderId }, select: { id: true } })).map((s) => s.id);
   const selIds = (await prisma.mealSelection.findMany({ where: { slotId: { in: slotIds } }, select: { id: true } })).map((s) => s.id);
   await prisma.selectionAddon.deleteMany({ where: { mealSelectionId: { in: selIds } } });
@@ -31,12 +32,21 @@ async function deleteOrderCascade(orderId: string) {
 async function main() {
   const passwordHash = await bcrypt.hash('password123', 10);
 
+  // Kitchen (the migration already inserts this row)
+  const kitchen = data.kitchen;
+  await prisma.kitchen.upsert({
+    where: { id: kitchen.id },
+    create: { id: kitchen.id, name: kitchen.name },
+    update: { name: kitchen.name },
+  });
+
   // CompanyProfile
   const cp = data.companyProfile;
   await prisma.companyProfile.upsert({
     where: { id: cp.id },
     create: {
       id: cp.id,
+      kitchenId: kitchen.id,
       name: cp.name,
       tagline: cp.tagline,
       description: cp.description,
@@ -91,9 +101,12 @@ async function main() {
       where: { id: item.id },
       create: {
         id: item.id,
+        kitchenId: kitchen.id,
         name: item.name,
         description: item.description,
-        category: item.category,
+        category: item.category as MenuCategory,
+        cuisine: (item as { cuisine?: Cuisine }).cuisine ?? null,
+        planGoal: (item as { planGoal?: PlanGoal }).planGoal ?? null,
         priceMinor: item.priceMinor,
         imageUrl: item.imageUrl,
         tags: item.tags,
@@ -102,7 +115,9 @@ async function main() {
       update: {
         name: item.name,
         description: item.description,
-        category: item.category,
+        category: item.category as MenuCategory,
+        cuisine: (item as { cuisine?: Cuisine }).cuisine ?? null,
+        planGoal: (item as { planGoal?: PlanGoal }).planGoal ?? null,
         priceMinor: item.priceMinor,
         imageUrl: item.imageUrl,
         tags: item.tags,
@@ -120,6 +135,7 @@ async function main() {
       where: { id: addon.id },
       create: {
         id: addon.id,
+        kitchenId: kitchen.id,
         name: addon.name,
         priceMinor: addon.priceMinor,
         category: addon.category,
@@ -143,6 +159,7 @@ async function main() {
       where: { id: preset.id },
       create: {
         id: preset.id,
+        kitchenId: kitchen.id,
         label: preset.label,
         workingDays: preset.workingDays,
         discountPercent: preset.discountPercent,
@@ -225,17 +242,26 @@ async function main() {
     // Delete existing nested data to avoid duplicates on re-seed
     await deleteOrderCascade(order.id);
 
+    const firstActive =
+      order.deliverySlots.find((slot) => !slot.isSkipped) ?? order.deliverySlots[0];
+    const orderStatus = order.status as 'PENDING_PAYMENT' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+
     await prisma.order.create({
       data: {
         id: order.id,
+        kitchenId: kitchen.id,
         userId: order.userId,
         companyId: order.companyId ?? undefined,
         mode: order.mode as 'SUBSCRIPTION' | 'BULK' | 'CUSTOM',
+        mealPeriod: order.mealPeriod as MealPeriod,
+        planGoal: (order.planGoal as PlanGoal | null) ?? null,
+        startDate: new Date(firstActive.deliveryDate.slice(0, 10)),
         presetId: order.presetId ?? undefined,
         deliveryAddressId: order.deliveryAddressId,
         deliveryStart: order.deliveryWindow.start,
         deliveryEnd: order.deliveryWindow.end,
-        status: order.status as 'PENDING_PAYMENT' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED',
+        status: orderStatus,
+        planStatus: (['COMPLETED', 'CANCELLED'].includes(orderStatus) ? 'ENDED' : 'ACTIVE') as PlanStatus,
         currency: order.currency,
         subtotalMinor: order.subtotalMinor,
         discountMinor: order.discountMinor,
@@ -245,9 +271,7 @@ async function main() {
           create: order.deliverySlots.map((slot) => ({
             id: slot.id,
             deliveryDate: new Date(slot.deliveryDate),
-            // SKIPPED removed from enum — use isSkipped flag instead
-            status: slot.isSkipped ? 'SCHEDULED' : (slot.status as 'SCHEDULED' | 'OUT_FOR_DELIVERY' | 'DELIVERED'),
-            isSkipped: slot.isSkipped,
+            status: slot.isSkipped ? 'SKIPPED' : (slot.status as 'SCHEDULED' | 'OUT_FOR_DELIVERY' | 'DELIVERED'),
             mealSelections: {
               create: slot.mealSelections.map((sel) => ({
                 id: sel.id,
@@ -264,6 +288,15 @@ async function main() {
               })),
             },
           })),
+        },
+        statusEvents: {
+          create: {
+            actorRole: 'SYSTEM',
+            fromStatus: null,
+            toStatus: orderStatus,
+            reason: 'Seed data',
+            createdAt: new Date(order.createdAt),
+          },
         },
       },
     });

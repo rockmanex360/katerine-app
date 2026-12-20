@@ -1,26 +1,10 @@
-import Link from "next/link";
-import { Container } from "./Container";
-
 export function Footer() {
   return (
-    <footer className="border-t border-ink-07">
-      <Container className="flex flex-wrap items-center justify-between gap-4 py-7">
-        <div className="flex items-center gap-2">
-          <span className="flex h-[22px] w-[22px] items-center justify-center rounded-[6px] bg-sage text-[11px] font-extrabold text-sage-ink">
-            K
-          </span>
-          <span className="text-[13.5px] font-bold text-ink">Katerine</span>
-          <span className="text-[12.5px] text-ink-faint">· Catering, on schedule.</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-[22px] text-[12.5px] text-ink-muted">
-          <span>Jakarta · Mon–Fri</span>
-          <span>hello@katerine.id</span>
-          <span>+62 21 5550 190</span>
-          <Link href="/admin" className="hover:text-ink">
-            Admin →
-          </Link>
-        </div>
-      </Container>
+    <footer className="border-t border-line">
+      <div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-x-6 gap-y-2 px-5 py-[22px] text-[13px] text-ink-muted min-[1288px]:px-0">
+        <span>Katerine · Jakarta Selatan</span>
+        <span>hello@katerine.id</span>
+      </div>
     </footer>
   );
 }

@@ -1,12 +1,12 @@
 const TAG_STYLES: Record<string, string> = {
-  Veg: "bg-green-chip text-green-deep",
-  Spicy: "bg-amber-chip-bg text-amber-chip-text",
+  Veg: "bg-plan-slimming-tint text-plan-slimming-text",
+  Spicy: "bg-plan-protein-tint text-plan-protein-text",
 };
 
 export function TagPill({ tag }: { tag: string }) {
-  const style = TAG_STYLES[tag] ?? "bg-cream-tag text-neutral-text";
+  const style = TAG_STYLES[tag] ?? "bg-surface-sunken text-ink-soft";
   return (
-    <span className={`inline-block rounded-pill px-[10px] py-[4px] text-[11px] font-bold ${style}`}>
+    <span className={`inline-block rounded-pill px-2.5 py-[3px] text-xs font-semibold ${style}`}>
       {tag}
     </span>
   );

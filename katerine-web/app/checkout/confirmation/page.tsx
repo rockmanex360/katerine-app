@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useApi } from "@/lib/useApi";
@@ -39,12 +40,12 @@ function ConfirmationContent() {
   return (
     <Container size="confirmation" className="flex justify-center py-20">
       <Card className="flex w-full flex-col items-center gap-4 px-11 py-11 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-soft text-[28px] text-green-text">
-          ✓
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-tint text-brand">
+          <Icon name="check" size={30} />
         </div>
-        <h1 className="text-[30px] font-extrabold text-ink">Order confirmed</h1>
+        <h1 className="text-ink">Order confirmed</h1>
         <div className="flex items-center gap-2.5">
-          <span className="font-mono text-sm font-semibold text-neutral-text">{order.id}</span>
+          <span className="font-mono text-sm font-semibold text-ink-muted">{order.id}</span>
           <StatusChip label="Confirmed" />
         </div>
         <p className="text-[14.5px] leading-relaxed text-ink-soft">
@@ -56,7 +57,7 @@ function ConfirmationContent() {
           {activeSlots.map((slot) => (
             <span
               key={slot.id}
-              className="rounded-pill bg-cream-panel px-3.5 py-1.5 font-mono text-[11.5px] font-semibold text-neutral-text"
+              className="rounded-pill bg-surface-sunken px-3.5 py-1.5 font-mono text-[11.5px] font-semibold text-ink-muted"
             >
               {formatMonoDate(slot.deliveryDate)}
             </span>

@@ -4,20 +4,18 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
-import { Container } from "./Container";
-import { LinkButton } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
+import { Icon } from "@/components/ui/Icon";
 import { cx } from "@/lib/cx";
 
 const NAV = [
-  { href: "/", label: "Home" },
   { href: "/menu", label: "Menu" },
-  { href: "/order", label: "Order Builder", requiresAuth: true },
-  { href: "/account/orders", label: "My Orders", requiresAuth: true },
+  { href: "/order", label: "Order builder" },
+  { href: "/account/orders", label: "My orders" },
 ];
 
 function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  return pathname.startsWith(href);
 }
 
 export function Header() {
@@ -25,117 +23,115 @@ export function Header() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const [menuOpen, setMenuOpen] = useState(false);
-  const visibleNav = NAV.filter((item) => !item.requiresAuth || user);
+  const firstName = user?.name.trim().split(/\s+/)[0];
 
   return (
-    <header className="sticky top-0 z-50 border-b border-ink-07 bg-cream/92 backdrop-blur-[8px]">
-      <Container className="flex h-[66px] items-center gap-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <span className="flex h-[30px] w-[30px] items-center justify-center rounded-sm bg-sage text-[15px] font-extrabold text-sage-ink">
+    <header
+      className="sticky top-0 z-50 border-b border-line bg-surface"
+      onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}
+    >
+      <div className="flex h-16 items-center gap-3 px-5 md:gap-7 md:px-6">
+        <Link href="/" aria-label="Katerine home" className="flex shrink-0 items-center gap-2.5">
+          <span className="font-display flex h-8 w-8 items-center justify-center rounded-segment bg-brand text-base font-extrabold text-canvas">
             K
           </span>
-          <span className="text-[19px] font-extrabold tracking-[-0.02em] text-ink">Katerine</span>
+          <span className="font-display text-[19px] font-extrabold text-ink">Katerine</span>
         </Link>
 
-        <nav className="hidden flex-1 items-center gap-6 lg:flex">
-          {visibleNav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="relative py-1 text-sm font-semibold text-ink"
-            >
-              {item.label}
-              {isActive(pathname, item.href) && (
-                <span className="absolute right-0 -bottom-[1px] left-0 h-[3px] rounded-full bg-sage" />
-              )}
-            </Link>
-          ))}
+        <nav aria-label="Main" className="mr-auto hidden h-full items-stretch gap-[26px] md:flex">
+          {NAV.map((item) => {
+            const active = isActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cx(
+                  "flex items-center text-[14.5px] transition-colors",
+                  active
+                    ? "font-semibold text-brand shadow-[inset_0_-2px_0_var(--color-brand)]"
+                    : "font-medium text-ink-soft hover:text-ink",
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="hidden shrink-0 items-center gap-4 lg:flex">
+        <div className="ml-auto flex items-center gap-1 md:ml-0">
           {user ? (
-            <div className="flex items-center gap-2.5">
-              <Avatar name={user.name} size={32} />
-              <div className="leading-tight">
-                <p className="text-[12.5px] font-bold text-ink">{user.name}</p>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="text-[11px] text-ink-muted hover:text-ink"
-                >
-                  Sign out
-                </button>
-              </div>
-            </div>
+            <>
+              <Link
+                href="/account/orders"
+                className="flex min-h-11 items-center gap-2.5 rounded-pill pr-2 text-sm font-semibold text-ink"
+              >
+                <Avatar name={user.name} size={34} />
+                {firstName}
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                className="hidden min-h-11 rounded-pill px-3 text-[13px] text-ink-muted hover:text-ink md:block"
+              >
+                Sign out
+              </button>
+            </>
           ) : (
-            <LinkButton href="/auth" variant="secondary" size="header">
-              Sign in
-            </LinkButton>
+            <Link
+              href="/auth"
+              className="flex min-h-11 items-center rounded-pill px-3 text-sm font-semibold text-brand"
+            >
+              Log in
+            </Link>
           )}
-          <LinkButton href="/menu" variant="primary" size="header">
-            Start an Order
-          </LinkButton>
-        </div>
-
-        <div className="ml-auto flex items-center gap-3 lg:hidden">
-          <LinkButton href="/menu" variant="primary" size="header">
-            Order
-          </LinkButton>
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
             aria-label="Toggle menu"
             aria-expanded={menuOpen}
-            className="flex h-9 w-9 items-center justify-center rounded-md border border-ink-14 text-ink"
+            aria-controls="mobile-nav"
+            className="press flex h-11 w-11 items-center justify-center rounded-control text-ink md:hidden"
           >
-            {menuOpen ? "✕" : "☰"}
+            <Icon name={menuOpen ? "close" : "menu"} size={22} />
           </button>
         </div>
-      </Container>
+      </div>
 
       {menuOpen && (
-        <div className="border-t border-ink-07 bg-cream px-8 py-4 lg:hidden">
-          <nav className="flex flex-col gap-3">
-            {visibleNav.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMenuOpen(false)}
-                className={cx(
-                  "text-sm font-semibold",
-                  isActive(pathname, item.href) ? "text-sage-deep" : "text-ink",
-                )}
-              >
-                {item.label}
-              </Link>
-            ))}
-            <div className="mt-1 flex items-center justify-between border-t border-ink-06 pt-3">
-              {user ? (
-                <>
-                  <span className="text-sm font-bold text-ink">{user.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      logout();
-                      setMenuOpen(false);
-                    }}
-                    className="text-xs text-ink-muted hover:text-ink"
-                  >
-                    Sign out
-                  </button>
-                </>
-              ) : (
+        <nav id="mobile-nav" aria-label="Mobile" className="border-t border-line bg-surface md:hidden">
+          <div className="flex flex-col px-5 py-2">
+            {NAV.map((item) => {
+              const active = isActive(pathname, item.href);
+              return (
                 <Link
-                  href="/auth"
+                  key={item.href}
+                  href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className="text-sm font-semibold text-green-link hover:text-green-link-hover"
+                  aria-current={active ? "page" : undefined}
+                  className={cx(
+                    "flex min-h-11 items-center text-[15px]",
+                    active ? "font-semibold text-brand" : "font-medium text-ink-soft",
+                  )}
                 >
-                  Sign in
+                  {item.label}
                 </Link>
-              )}
-            </div>
-          </nav>
-        </div>
+              );
+            })}
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  setMenuOpen(false);
+                }}
+                className="flex min-h-11 items-center text-[15px] text-ink-muted"
+              >
+                Sign out
+              </button>
+            )}
+          </div>
+        </nav>
       )}
     </header>
   );

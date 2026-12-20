@@ -78,7 +78,7 @@ export default function OrderBuilderPage() {
   return (
     <Container className="flex flex-col gap-6 pt-[52px] pb-20">
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-extrabold text-ink">Your delivery schedule</h1>
+        <h1 className="text-ink">Your delivery schedule</h1>
         <p className="text-[15px] text-ink-soft italic">
           {mode === "BULK"
             ? "One event date, one menu, minimum 20 packs."
@@ -98,7 +98,7 @@ export default function OrderBuilderPage() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_372px]">
         <div>
           {slots.length === 0 ? (
-            <div className="rounded-xl bg-white px-6 py-12 text-center text-sm text-ink-muted shadow-card">
+            <div className="rounded-card bg-surface px-6 py-12 text-center text-sm text-ink-muted border border-line">
               Pick a start date above to build your delivery schedule.
             </div>
           ) : mode === "BULK" ? (

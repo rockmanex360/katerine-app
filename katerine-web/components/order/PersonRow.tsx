@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useOrderStore } from "@/store/orderStore";
 import type { OrderPersonSelection } from "@/store/orderStore";
 import { AddonPill } from "@/components/ui/AddonPill";
@@ -28,18 +29,18 @@ export function PersonRow({ slotIndex, selection, mains, addons, canRemove }: Pe
   );
 
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-cream-soft px-3 py-2.5">
+    <div className="flex flex-col gap-2 rounded-control bg-surface-sunken px-3 py-2.5">
       <div className="flex items-center gap-2">
         <input
           value={selection.personLabel}
           onChange={(e) => updatePersonLabel(slotIndex, selection.id, e.target.value)}
-          className="w-20 shrink-0 rounded-xs border border-ink-10 bg-white px-1.5 py-1.5 text-[12.5px] font-bold text-ink"
+          className="w-20 shrink-0 rounded-segment border border-line bg-surface px-1.5 py-1.5 text-[12.5px] font-bold text-ink"
         />
         <div className="relative flex-1">
           <select
             value={selection.menuItemId}
             onChange={(e) => updatePersonMeal(slotIndex, selection.id, e.target.value)}
-            className="w-full appearance-none rounded-xs border border-ink-10 bg-white py-1.5 pr-7 pl-2 text-[12.5px] font-semibold text-ink"
+            className="w-full appearance-none rounded-segment border border-line bg-surface py-1.5 pr-7 pl-2 text-[12.5px] font-semibold text-ink"
           >
             {mains.map((m) => (
               <option key={m.id} value={m.id}>
@@ -47,20 +48,7 @@ export function PersonRow({ slotIndex, selection, mains, addons, canRemove }: Pe
               </option>
             ))}
           </select>
-          <svg
-            className="pointer-events-none absolute top-1/2 right-2 h-2.5 w-2.5 -translate-y-1/2"
-            viewBox="0 0 12 12"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M2.5 4.5L6 8l3.5-3.5"
-              stroke="#6B665D"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Icon name="chevron" size={14} className="pointer-events-none absolute top-1/2 right-2 h-2.5 w-2.5 -translate-y-1/2 text-ink-muted" />
         </div>
       </div>
 
@@ -68,11 +56,11 @@ export function PersonRow({ slotIndex, selection, mains, addons, canRemove }: Pe
         <button
           type="button"
           onClick={() => randomizeMeal(slotIndex, selection.id, mains)}
-          className="text-[11.5px] font-bold text-green-link hover:text-green-link-hover"
+          className="text-[11.5px] font-bold text-brand hover:text-brand-hover"
         >
           Random
         </button>
-        <span className="ml-auto text-[13px] font-extrabold text-ink">
+        <span className="ml-auto text-[13px] font-extrabold tabular-nums text-ink">
           {formatCurrency(menuPrice + addonsTotal)}
         </span>
         {canRemove && (
@@ -80,9 +68,9 @@ export function PersonRow({ slotIndex, selection, mains, addons, canRemove }: Pe
             type="button"
             onClick={() => removePerson(slotIndex, selection.id)}
             aria-label={`Remove ${selection.personLabel}`}
-            className="text-ink-muted hover:text-red-text"
+            className="flex h-8 w-8 items-center justify-center text-ink-muted hover:text-danger"
           >
-            ×
+            <Icon name="close" size={16} />
           </button>
         )}
       </div>

@@ -1,12 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { KitchenService } from '../kitchen/kitchen.service';
 import { AddonQueryDto } from './dto/addon-query.dto';
 import { CreateAddonDto } from './dto/create-addon.dto';
 import { UpdateAddonDto } from './dto/update-addon.dto';
 
 @Injectable()
 export class AddonsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly kitchen: KitchenService,
+  ) {}
 
   findAll(query: AddonQueryDto) {
     return this.prisma.addon.findMany({
@@ -16,8 +20,10 @@ export class AddonsService {
     });
   }
 
-  create(dto: CreateAddonDto) {
-    return this.prisma.addon.create({ data: dto });
+  async create(dto: CreateAddonDto) {
+    return this.prisma.addon.create({
+      data: { ...dto, kitchenId: await this.kitchen.getKitchenId() },
+    });
   }
 
   async update(id: string, dto: UpdateAddonDto) {

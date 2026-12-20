@@ -7,8 +7,8 @@ import { login, register } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/store/authStore";
 import { Card } from "@/components/ui/Card";
-import { PillTab } from "@/components/ui/PillTab";
-import { Eyebrow } from "@/components/ui/Eyebrow";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Label } from "@/components/ui/Label";
 import { TextInput } from "@/components/ui/TextInput";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/layout/Container";
@@ -62,29 +62,30 @@ function AuthForm() {
   return (
     <Container size="auth" className="flex flex-col items-center py-20">
       <Card className="flex w-full flex-col gap-5 px-9 py-[34px]">
-        <h1 className="text-[26px] font-extrabold text-ink">
+        <h1 className="text-ink">
           {mode === "login" ? "Welcome back" : "Create your account"}
         </h1>
 
         {gateMessage && (
-          <p className="rounded-sm bg-yellow-note-bg px-[13px] py-[9px] text-[12.5px] font-semibold text-yellow-note-text">
+          <p className="rounded-field bg-plan-everyday-tint px-[13px] py-[9px] text-[12.5px] font-semibold text-plan-everyday-text">
             {gateMessage}
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
-          <PillTab active={mode === "login"} onClick={() => setMode("login")} className="w-full">
-            Log in
-          </PillTab>
-          <PillTab active={mode === "register"} onClick={() => setMode("register")} className="w-full">
-            Register
-          </PillTab>
-        </div>
+        <SegmentedControl
+          label="Account"
+          options={[
+            { value: "login", label: "Log in" },
+            { value: "register", label: "Register" },
+          ]}
+          value={mode}
+          onChange={(v) => setMode(v as "login" | "register")}
+        />
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {mode === "register" && (
             <div className="flex flex-col gap-1.5">
-              <Eyebrow>Full Name</Eyebrow>
+              <Label>Full name</Label>
               <TextInput
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -94,7 +95,7 @@ function AuthForm() {
             </div>
           )}
           <div className="flex flex-col gap-1.5">
-            <Eyebrow>Email</Eyebrow>
+            <Label>Email</Label>
             <TextInput
               type="email"
               value={email}
@@ -104,7 +105,7 @@ function AuthForm() {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Eyebrow>Password</Eyebrow>
+            <Label>Password</Label>
             <TextInput
               type="password"
               value={password}
@@ -115,14 +116,14 @@ function AuthForm() {
             />
           </div>
 
-          {error && <p className="text-[12.5px] font-semibold text-red-text">{error}</p>}
+          {error && <p className="text-[12.5px] font-semibold text-danger">{error}</p>}
 
           <Button type="submit" variant="primary" size="form" disabled={submitting}>
             {submitting ? "…" : mode === "login" ? "Log in" : "Register"}
           </Button>
         </form>
 
-        <p className="text-center text-[11.5px] text-ink-faint">
+        <p className="text-center text-[11.5px] text-ink-muted">
           Session is kept in memory, not localStorage.
         </p>
       </Card>

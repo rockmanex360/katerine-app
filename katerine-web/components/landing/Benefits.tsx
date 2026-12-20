@@ -7,7 +7,7 @@ export function Benefits({ benefits }: { benefits: CompanyProfile["benefits"] })
       <div className="grid grid-cols-1 gap-[22px] md:grid-cols-3">
         {benefits.map((benefit, i) => (
           <Card key={benefit.title} className="flex flex-col gap-3 px-7 py-[30px]">
-            <span className="font-mono text-xs font-bold text-sage-deep">
+            <span className="font-mono text-xs font-bold text-brand">
               {String(i + 1).padStart(2, "0")}
             </span>
             <h3 className="text-[19px] font-bold text-ink">{benefit.title}</h3>

@@ -5,7 +5,7 @@ export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInput
   return (
     <input
       className={cx(
-        "rounded-sm border border-ink-14 bg-cream-input px-[14px] py-[13px] text-sm font-semibold text-ink placeholder:font-normal placeholder:text-ink-faint",
+        "min-h-11 rounded-field border border-line-strong bg-surface px-3 py-[11px] text-sm text-ink transition-colors duration-150 ease-out-soft placeholder:text-ink-muted hover:border-line-hover",
         className,
       )}
       {...props}

@@ -45,7 +45,7 @@ export default function MenuPage() {
   return (
     <Container className="flex flex-col gap-8 pt-[52px] pb-20">
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-extrabold text-ink">Menu &amp; plans</h1>
+        <h1 className="text-ink">Menu &amp; plans</h1>
         <p className="text-[15px] text-ink-soft">
           Choose a batch plan, then pick your meals. Prices are per pack, per day.
         </p>

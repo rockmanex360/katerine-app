@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -113,11 +114,11 @@ export default function CheckoutPage() {
     <Container size="narrow" className="flex flex-col gap-4 pt-[52px] pb-20">
       <Link
         href="/order"
-        className="w-fit text-[13.5px] font-semibold text-green-link hover:text-green-link-hover"
+        className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[13.5px] font-semibold text-brand hover:text-brand-hover"
       >
-        ← Back to schedule
+        <Icon name="arrow-left" size={16} />Back to schedule
       </Link>
-      <h1 className="text-4xl font-extrabold text-ink">Review &amp; pay</h1>
+      <h1 className="text-ink">Review &amp; pay</h1>
 
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-[1fr_340px]">
         <ReviewCard order={order} address={address} menuById={menuById} addonById={addonById} />

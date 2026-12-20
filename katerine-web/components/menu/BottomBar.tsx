@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/Icon";
 import { LinkButton } from "@/components/ui/Button";
 import { isBulkPreset } from "@/lib/presetCopy";
 import type { BatchPreset } from "@/lib/types";
@@ -19,7 +20,7 @@ export function BottomBar({ preset }: { preset: BatchPreset }) {
         </p>
       </div>
       <LinkButton href="/order" size="header">
-        Start order →
+        Start order <Icon name="arrow-right" size={16} />
       </LinkButton>
     </Card>
   );

@@ -9,16 +9,17 @@ export class MenuController {
   constructor(private readonly service: MenuService) {}
 
   @ApiOperation({
-    summary: 'List menu items, optionally filtered by category/availability',
+    summary:
+      'List available menu items, optionally filtered by category, cuisine and plan goal',
   })
   @Get()
   findAll(@Query() query: MenuQueryDto) {
-    return this.service.findAll(query);
+    return this.service.findAvailable(query);
   }
 
-  @ApiOperation({ summary: 'Get a single menu item by id' })
+  @ApiOperation({ summary: 'Get a single available menu item by id' })
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+    return this.service.findAvailableOne(id);
   }
 }
