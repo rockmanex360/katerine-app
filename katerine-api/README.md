@@ -21,6 +21,7 @@ and tests. Not a flat layer structure. The modules are:
 | **auth** | Register, login, JWT, current user, saved addresses |
 | **menu** | Menu item catalog, public list/detail |
 | **addons** | Per-meal extras (toppings, desserts, drinks) |
+| **weekly-menu** | The dishes the kitchen publishes for each week, with one pick per day and meal that new plans use |
 | **batch-presets** | Subscription packages (5/10/20 days with tiered discounts) |
 | **scheduling** | Working day generation, lead-time validation — pure services |
 | **orders** | Create, list, edit, cancel orders; pricing and validation |

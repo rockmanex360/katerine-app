@@ -11,6 +11,7 @@ import menu from './seed-data/menu.json';
 import demo from './seed-data/demo-customers.json';
 import { DEMO_PLANS, expandPlan } from './seed-data/demo-orders';
 import { demoBase } from './seed-data/demo-dates';
+import { buildDemoWeeks } from './seed-data/demo-weeks';
 import { jakartaToday } from '../src/scheduling/date.util';
 
 const pool = new Pool({ connectionString: process.env['DATABASE_URL'] });
@@ -324,6 +325,37 @@ async function main() {
     });
     await prisma.statusEvent.createMany({
       data: events.map((e) => ({ orderId: plan.id, ...e })),
+    });
+  }
+
+  // Weekly menus: this week and next published, the one after as a draft. The
+  // seed rebuilds only its own rows (ids wm_demo_*). A week that someone else
+  // created on the same Monday is left as it is.
+  for (const week of buildDemoWeeks(
+    ctx.base,
+    menu.filter((i) => i.category === 'MAIN'),
+  )) {
+    const taken = await prisma.weeklyMenu.findUnique({
+      where: { kitchenId_weekStart: { kitchenId: kitchen.id, weekStart: week.weekStart } },
+    });
+    if (taken && taken.id !== week.id) continue;
+    await prisma.weeklyMenuDish.deleteMany({ where: { menuId: week.id } });
+    await prisma.weeklyMenu.upsert({
+      where: { id: week.id },
+      create: {
+        id: week.id,
+        kitchenId: kitchen.id,
+        weekStart: week.weekStart,
+        status: week.published ? 'PUBLISHED' : 'DRAFT',
+        publishedAt: week.published ? now : null,
+      },
+      update: {
+        status: week.published ? 'PUBLISHED' : 'DRAFT',
+        publishedAt: week.published ? now : null,
+      },
+    });
+    await prisma.weeklyMenuDish.createMany({
+      data: week.dishes.map((d) => ({ ...d, menuId: week.id })),
     });
   }
 

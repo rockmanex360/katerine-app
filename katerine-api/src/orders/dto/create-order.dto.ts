@@ -46,9 +46,11 @@ export class CreateSlotDto {
   @IsBoolean()
   isSkipped?: boolean;
 
+  // Leave out (or send empty) on an active slot to get the kitchen's pick.
+  @IsOptional()
   @ValidateNested({ each: true })
   @Type(() => CreateSelectionDto)
-  mealSelections!: CreateSelectionDto[];
+  mealSelections?: CreateSelectionDto[];
 }
 
 export class CreateOrderDto {

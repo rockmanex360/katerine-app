@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OrderValidationService } from './order-validation.service';
 import { PricingService } from './pricing.service';
 import { KitchenService } from '../kitchen/kitchen.service';
+import { WeeklyMenuService } from '../weekly-menu/weekly-menu.service';
 import { LeadTimeValidatorService } from '../scheduling/lead-time-validator.service';
 import { CurrentUserPayload } from '../auth/decorators/current-user.decorator';
 
@@ -33,6 +34,7 @@ describe('OrdersService status guards', () => {
   };
   let validation: { validate: jest.Mock };
   let leadTime: { validate: jest.Mock };
+  let weeklyMenu: { findPicks: jest.Mock };
   let warn: jest.SpyInstance;
 
   const user: CurrentUserPayload = {
@@ -100,12 +102,14 @@ describe('OrdersService status guards', () => {
     );
     validation = { validate: jest.fn().mockResolvedValue(undefined) };
     leadTime = { validate: jest.fn().mockReturnValue(true) };
+    weeklyMenu = { findPicks: jest.fn().mockResolvedValue(new Map()) };
     service = new OrdersService(
       prisma as unknown as PrismaService,
       validation as unknown as OrderValidationService,
       new PricingService(),
       leadTime as unknown as LeadTimeValidatorService,
       { getKitchenId: () => Promise.resolve('kit_1') } as KitchenService,
+      weeklyMenu as unknown as WeeklyMenuService,
     );
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
@@ -499,6 +503,70 @@ describe('OrdersService status guards', () => {
       );
       expect(created()).toMatchObject({
         startDate: new Date('2030-01-01T00:00:00.000Z'),
+      });
+    });
+
+    describe('kitchen pick', () => {
+      const bare = (deliveryDate: string, extra = {}) => ({
+        deliveryDate,
+        ...extra,
+      });
+      const create = (slots: object[], extra = {}) =>
+        service.create(user, {
+          ...dto([]),
+          deliverySlots: slots,
+          ...extra,
+        } as never);
+      const selections = () =>
+        (
+          created() as { slots: { create: { mealSelections: unknown }[] } }
+        ).slots.create.map((s) => s.mealSelections);
+
+      it('fills an active slot sent without selections with one portion of the pick', async () => {
+        weeklyMenu.findPicks.mockResolvedValue(
+          new Map([['2030-01-01', { id: 'm1', priceMinor: 100 }]]),
+        );
+        await create(
+          [
+            bare('2030-01-01'),
+            bare('2030-01-02', { mealSelections: [], isSkipped: true }),
+          ],
+          {
+            mealPeriod: 'DINNER',
+          },
+        );
+        expect(weeklyMenu.findPicks).toHaveBeenCalledWith(
+          [new Date('2030-01-01')],
+          'DINNER',
+        );
+        const [filled, skipped] = selections() as { create: unknown[] }[];
+        expect(filled.create).toEqual([
+          expect.objectContaining({
+            quantity: 1,
+            menuItemId: 'm1',
+            menuItemPriceMinor: 100,
+          }),
+        ]);
+        expect(skipped.create).toEqual([]);
+      });
+
+      it('rejects with a clear message when no pick is published', async () => {
+        await expect(create([bare('2030-01-01')])).rejects.toThrow(
+          BadRequestException,
+        );
+        await expect(create([bare('2030-01-01')])).rejects.toMatchObject({
+          response: {
+            message: [
+              'slots[0]: no published lunch pick for 2030-01-01, choose a meal',
+            ],
+          },
+        });
+        expect(prisma.order.create).not.toHaveBeenCalled();
+      });
+
+      it('leaves clients that send selections alone', async () => {
+        await service.create(user, dto([slot('2030-01-01')]));
+        expect(weeklyMenu.findPicks).not.toHaveBeenCalled();
       });
     });
 

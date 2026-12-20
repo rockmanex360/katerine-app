@@ -12,6 +12,7 @@ import { TestimonialsModule } from './testimonials/testimonials.module';
 import { BatchPresetsModule } from './batch-presets/batch-presets.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { KitchenModule } from './kitchen/kitchen.module';
+import { WeeklyMenuModule } from './weekly-menu/weekly-menu.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { KitchenModule } from './kitchen/kitchen.module';
     BatchPresetsModule,
     PrismaModule,
     KitchenModule,
+    WeeklyMenuModule,
   ],
   controllers: [AppController],
   providers: [AppService],
