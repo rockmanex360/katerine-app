@@ -6,10 +6,13 @@ interface UseApiResult<T> {
   data: T | null;
   error: Error | null;
   loading: boolean;
+  /** Runs the request again, showing the loading state meanwhile. */
+  retry: () => void;
 }
 
 export function useApi<T>(fetcher: () => Promise<T>, deps: unknown[] = []): UseApiResult<T> {
-  const [state, setState] = useState<UseApiResult<T>>({ data: null, error: null, loading: true });
+  const [state, setState] = useState<Omit<UseApiResult<T>, "retry">>({ data: null, error: null, loading: true });
+  const [attempt, setAttempt] = useState(0);
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -28,7 +31,12 @@ export function useApi<T>(fetcher: () => Promise<T>, deps: unknown[] = []): UseA
         }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, attempt]);
 
-  return state;
+  const retry = () => {
+    setState({ data: null, error: null, loading: true });
+    setAttempt((n) => n + 1);
+  };
+
+  return { ...state, retry };
 }

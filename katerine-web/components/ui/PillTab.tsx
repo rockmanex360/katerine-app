@@ -14,7 +14,9 @@ export function PillTab({ active, dot, className, children, ...props }: PillTabP
       type="button"
       aria-pressed={active}
       className={cx(
-        "press inline-flex min-h-9 items-center gap-[7px] rounded-pill border px-3.5 py-[7px] text-[13px] font-semibold",
+        "press relative inline-flex min-h-9 shrink-0 items-center gap-[7px] rounded-pill border px-3.5 py-[7px] text-[13px] font-semibold whitespace-nowrap",
+        // Taller invisible hit area: the chip stays 36px, the tap target is 44px.
+        "before:absolute before:inset-x-0 before:-inset-y-[5px] before:content-['']",
         active
           ? "border-brand bg-brand text-canvas"
           : "border-line bg-surface text-ink-soft hover:border-line-hover",
