@@ -36,9 +36,35 @@ Built with **NestJS** + **Prisma** + **PostgreSQL**. This is the API layer — h
 
 ---
 
-## 🎨 Frontend (planned — not built yet)
+## 🎨 Frontend (`katerine-web/`)
 
-The frontend will be a **Next.js** (App Router) + **Tailwind CSS** app. Planned pages: landing page, menu browser, order builder (the main complex feature), auth pages, checkout, order history, and an admin panel.
+Built with **Next.js** (App Router), **Tailwind CSS** and **Zustand**. Pages: landing, menu, order builder, sign in, checkout, confirmation, my orders and order detail. The back office is not built yet.
+
+---
+
+## ▶️ Run it locally
+
+You need Node 22 and Docker.
+
+```bash
+# 1. API on http://localhost:3000
+cd katerine-api
+cp .env.example .env
+docker compose up -d
+npm install
+npx prisma generate
+npx prisma migrate deploy
+npm run seed
+npm run start:dev
+
+# 2. Web on http://localhost:3001, in a second terminal
+cd katerine-web
+cp .env.example .env.local
+npm install
+npm run dev -- -p 3001
+```
+
+API docs: http://localhost:3000/api/swagger
 
 ---
 

@@ -16,7 +16,11 @@ import { UpdateSlotDto } from './dto/update-slot.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 
 const ORDER_INCLUDE = {
-  slots: { include: { mealSelections: { include: { addons: true } } } },
+  preset: { select: { id: true, label: true, discountPercent: true } },
+  slots: {
+    orderBy: { deliveryDate: 'asc' },
+    include: { mealSelections: { include: { addons: true } } },
+  },
 } as const;
 
 interface SelectionShape {
@@ -99,23 +103,13 @@ export class OrdersService {
   }
 
   findMyOrders(user: CurrentUserPayload) {
+    // Full ORDER_INCLUDE (same shape as findOne) so the FE can derive
+    // packs/day, active-day counts, and next-delivery date client-side
+    // without an N+1 call per list row.
     return this.prisma.order.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        mode: true,
-        status: true,
-        currency: true,
-        totalMinor: true,
-        createdAt: true,
-        slots: {
-          where: { isSkipped: false, deliveryDate: { gte: new Date() } },
-          orderBy: { deliveryDate: 'asc' },
-          take: 1,
-          select: { deliveryDate: true },
-        },
-      },
+      include: ORDER_INCLUDE,
     });
   }
 
@@ -138,7 +132,7 @@ export class OrdersService {
   ) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { preset: true, ...ORDER_INCLUDE },
+      include: ORDER_INCLUDE,
     });
     if (!order || !this.isOwner(user, order)) {
       throw new NotFoundException('Order not found');
@@ -188,10 +182,15 @@ export class OrdersService {
           },
     );
 
+    // The target slot's own lead-time cutoff was already enforced above;
+    // re-checking every untouched slot here would reject the edit the
+    // instant any of them drifts inside the cutoff window with the passage
+    // of time, even though this request isn't changing them.
     await this.validation.validate(user, {
       mode: order.mode,
       deliveryAddressId: order.deliveryAddressId,
       slots: mergedSlots,
+      skipLeadTimeCheck: true,
     });
 
     const { menuItemMap, addonMap } = await this.loadCatalog(mergedSlots);
