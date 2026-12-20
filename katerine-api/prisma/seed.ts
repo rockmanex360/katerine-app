@@ -12,6 +12,22 @@ const pool = new Pool({ connectionString: process.env['DATABASE_URL'] });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
+// Orders seeded by an earlier revision of sample-data.json (MealLane-branded
+// placeholder content) — purged so they don't linger alongside the current
+// Katerine demo orders in usr_1's My Orders list.
+const LEGACY_ORDER_IDS = ['ord_1001', 'ord_2002'];
+
+async function deleteOrderCascade(orderId: string) {
+  const existing = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true } });
+  if (!existing) return;
+  const slotIds = (await prisma.deliverySlot.findMany({ where: { orderId }, select: { id: true } })).map((s) => s.id);
+  const selIds = (await prisma.mealSelection.findMany({ where: { slotId: { in: slotIds } }, select: { id: true } })).map((s) => s.id);
+  await prisma.selectionAddon.deleteMany({ where: { mealSelectionId: { in: selIds } } });
+  await prisma.mealSelection.deleteMany({ where: { slotId: { in: slotIds } } });
+  await prisma.deliverySlot.deleteMany({ where: { orderId } });
+  await prisma.order.delete({ where: { id: orderId } });
+}
+
 async function main() {
   const passwordHash = await bcrypt.hash('password123', 10);
 
@@ -94,6 +110,9 @@ async function main() {
       },
     });
   }
+  await prisma.menuItem.deleteMany({
+    where: { id: { notIn: data.menuItems.map((i) => i.id) } },
+  });
 
   // Addons
   for (const addon of data.addons.items) {
@@ -114,6 +133,9 @@ async function main() {
       },
     });
   }
+  await prisma.addon.deleteMany({
+    where: { id: { notIn: data.addons.items.map((a) => a.id) } },
+  });
 
   // Batch presets
   for (const preset of data.batchPresets.items) {
@@ -165,6 +187,7 @@ async function main() {
           lat: addr.lat,
           lng: addr.lng,
           isDefault: addr.isDefault,
+          companyId: company.id,
         },
       });
     }
@@ -192,18 +215,15 @@ async function main() {
     });
   }
 
+  // Purge orders from the legacy MealLane-branded seed revision
+  for (const legacyId of LEGACY_ORDER_IDS) {
+    await deleteOrderCascade(legacyId);
+  }
+
   // Orders
   for (const order of data.orders) {
     // Delete existing nested data to avoid duplicates on re-seed
-    const existing = await prisma.order.findUnique({ where: { id: order.id }, select: { id: true } });
-    if (existing) {
-      const slotIds = (await prisma.deliverySlot.findMany({ where: { orderId: order.id }, select: { id: true } })).map((s) => s.id);
-      const selIds = (await prisma.mealSelection.findMany({ where: { slotId: { in: slotIds } }, select: { id: true } })).map((s) => s.id);
-      await prisma.selectionAddon.deleteMany({ where: { mealSelectionId: { in: selIds } } });
-      await prisma.mealSelection.deleteMany({ where: { slotId: { in: slotIds } } });
-      await prisma.deliverySlot.deleteMany({ where: { orderId: order.id } });
-      await prisma.order.delete({ where: { id: order.id } });
-    }
+    await deleteOrderCascade(order.id);
 
     await prisma.order.create({
       data: {
@@ -248,6 +268,12 @@ async function main() {
       },
     });
   }
+
+  // co_acme was the legacy seed's only company; usr_1/addr_1 have been
+  // reassigned to co_havona above, so it's safe to drop now.
+  await prisma.company.deleteMany({
+    where: { id: { notIn: data.companies.map((c) => c.id) } },
+  });
 
   console.log('Seed complete');
 }

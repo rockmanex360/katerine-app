@@ -22,6 +22,13 @@ export interface ValidateOrderInput {
   mode: OrderMode;
   deliveryAddressId: string;
   slots: ValidateSlotInput[];
+  // editSlot() re-validates the *whole* order (pricing/content need every
+  // slot), but it already gates the one slot actually being touched against
+  // the lead-time cutoff before calling in here. Re-checking lead time on
+  // every other untouched slot here would reject edits the instant any
+  // already-scheduled slot drifts inside the cutoff window as time passes —
+  // that slot isn't being changed, so it shouldn't be re-validated.
+  skipLeadTimeCheck?: boolean;
 }
 
 @Injectable()
@@ -55,21 +62,27 @@ export class OrderValidationService {
       }
     });
 
-    const profile = await this.prisma.companyProfile.findFirst();
-    const leadTimeHours = profile?.leadTimeHours ?? 0;
-    const now = new Date();
-    // ponytail: only checks lead time, not that deliveryDate actually matches a
-    // WorkingDayGeneratorService-generated date. Add that cross-check if clients
-    // start sending slot dates that didn't come from /preview-schedule.
-    activeSlots.forEach((slot, i) => {
-      if (
-        !this.leadTimeValidator.validate(slot.deliveryDate, now, leadTimeHours)
-      ) {
-        errors.push(
-          `slots[${i}]: deliveryDate does not meet the ${leadTimeHours}h lead time`,
-        );
-      }
-    });
+    if (!input.skipLeadTimeCheck) {
+      const profile = await this.prisma.companyProfile.findFirst();
+      const leadTimeHours = profile?.leadTimeHours ?? 0;
+      const now = new Date();
+      // Only checks lead time, not that deliveryDate actually matches
+      // a WorkingDayGeneratorService-generated date. Add that cross-check if
+      // clients start sending slot dates that didn't come from /preview-schedule.
+      activeSlots.forEach((slot, i) => {
+        if (
+          !this.leadTimeValidator.validate(
+            slot.deliveryDate,
+            now,
+            leadTimeHours,
+          )
+        ) {
+          errors.push(
+            `slots[${i}]: deliveryDate does not meet the ${leadTimeHours}h lead time`,
+          );
+        }
+      });
+    }
 
     await this.validateItemsExist(activeSlots, errors);
     await this.validateAddressOwnership(user, input.deliveryAddressId, errors);
