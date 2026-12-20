@@ -16,6 +16,7 @@ model Kitchen {
   batchPresets   BatchPreset[]
   holidays       Holiday[]
   orders         Order[]
+  weeklyMenus    WeeklyMenu[]
 }
 
 model CompanyProfile {
@@ -81,18 +82,19 @@ model Address {
 }
 
 model MenuItem {
-  id          String       @id @default(cuid())
-  kitchenId   String
-  kitchen     Kitchen      @relation(fields: [kitchenId], references: [id])
-  name        String
-  description String
-  category    MenuCategory
-  cuisine     Cuisine?
-  planGoal    PlanGoal?
-  priceMinor  Int
-  imageUrl    String?
-  tags        String[]
-  isAvailable Boolean      @default(true)
+  id           String           @id @default(cuid())
+  kitchenId    String
+  kitchen      Kitchen          @relation(fields: [kitchenId], references: [id])
+  name         String
+  description  String
+  category     MenuCategory
+  cuisine      Cuisine?
+  planGoal     PlanGoal?
+  priceMinor   Int
+  imageUrl     String?
+  tags         String[]
+  isAvailable  Boolean          @default(true)
+  weeklyDishes WeeklyMenuDish[]
 
   @@index([kitchenId])
 }
@@ -128,6 +130,34 @@ model Holiday {
   description String
 
   @@index([kitchenId])
+}
+
+// The dishes a kitchen offers for one Monday-to-Friday week. A published week
+// has exactly one pick per day and meal period. That is what new plans use.
+model WeeklyMenu {
+  id          String           @id @default(cuid())
+  kitchenId   String
+  kitchen     Kitchen          @relation(fields: [kitchenId], references: [id])
+  weekStart   DateTime         @db.Date
+  status      WeeklyMenuStatus @default(DRAFT)
+  publishedAt DateTime?
+  dishes      WeeklyMenuDish[]
+
+  @@unique([kitchenId, weekStart])
+}
+
+model WeeklyMenuDish {
+  id         String     @id @default(cuid())
+  menuId     String
+  menu       WeeklyMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  date       DateTime   @db.Date
+  mealPeriod MealPeriod
+  menuItemId String
+  menuItem   MenuItem   @relation(fields: [menuItemId], references: [id])
+  isPick     Boolean    @default(false)
+
+  @@unique([menuId, date, mealPeriod, menuItemId])
+  @@index([menuItemId])
 }
 
 model Order {
@@ -271,6 +301,11 @@ enum MenuCategory {
   MAIN
   SIDE
   DRINK
+}
+
+enum WeeklyMenuStatus {
+  DRAFT
+  PUBLISHED
 }
 
 enum ActorRole {

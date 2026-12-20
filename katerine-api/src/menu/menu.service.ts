@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { KitchenService } from '../kitchen/kitchen.service';
 import { MenuQueryDto } from './dto/menu-query.dto';
@@ -50,6 +54,11 @@ export class MenuService {
 
   async remove(id: string) {
     await this.findOne(id);
+    if (await this.prisma.weeklyMenuDish.count({ where: { menuItemId: id } })) {
+      throw new ConflictException(
+        'Menu item is on a weekly menu. Hide it instead of deleting it',
+      );
+    }
     await this.prisma.menuItem.delete({ where: { id } });
     return { success: true };
   }

@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { WeeklyMenuService } from '../weekly-menu/weekly-menu.service';
 import { WorkingDayGeneratorService } from './working-day-generator.service';
 import { PreviewScheduleDto } from './dto/preview-schedule.dto';
 import { dateKey } from './date.util';
@@ -9,6 +10,7 @@ export class SchedulingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly generator: WorkingDayGeneratorService,
+    private readonly weeklyMenu: WeeklyMenuService,
   ) {}
 
   async previewSchedule(dto: PreviewScheduleDto) {
@@ -29,6 +31,17 @@ export class SchedulingService {
       holidays.map((h) => h.date),
     );
 
-    return { deliveryDates: dates.map(dateKey) };
+    // The kitchen's published pick per date, null where no menu covers it.
+    const picks = await this.weeklyMenu.findPicks(
+      dates,
+      dto.mealPeriod ?? 'LUNCH',
+    );
+    return {
+      deliveryDates: dates.map(dateKey),
+      picks: dates.map((d) => ({
+        date: dateKey(d),
+        pick: picks.get(dateKey(d)) ?? null,
+      })),
+    };
   }
 }

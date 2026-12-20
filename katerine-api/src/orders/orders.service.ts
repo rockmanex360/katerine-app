@@ -28,7 +28,8 @@ import {
   ORDER_TRANSITIONS,
   planStatusAfter,
 } from './order-status';
-import { toUtcMidnight } from '../scheduling/date.util';
+import { dateKey, toUtcMidnight } from '../scheduling/date.util';
+import { WeeklyMenuService } from '../weekly-menu/weekly-menu.service';
 
 const ORDER_INCLUDE = {
   preset: { select: { id: true, label: true, discountPercent: true } },
@@ -66,6 +67,7 @@ export class OrdersService {
     private readonly pricing: PricingService,
     private readonly leadTimeValidator: LeadTimeValidatorService,
     private readonly kitchen: KitchenService,
+    private readonly weeklyMenu: WeeklyMenuService,
   ) {}
 
   async create(user: CurrentUserPayload, dto: CreateOrderDto) {
@@ -77,12 +79,13 @@ export class OrdersService {
     if (dto.presetId && !preset)
       throw new NotFoundException('Batch preset not found');
 
-    const { menuItemMap, addonMap } = await this.loadCatalog(dto.deliverySlots);
+    const deliverySlots = await this.fillPicks(dto);
+    const { menuItemMap, addonMap } = await this.loadCatalog(deliverySlots);
 
     await this.validation.validate(user, {
       mode: dto.mode,
       deliveryAddressId: dto.deliveryAddressId,
-      slots: dto.deliverySlots.map((s) => ({
+      slots: deliverySlots.map((s) => ({
         deliveryDate: new Date(s.deliveryDate),
         isSkipped: s.isSkipped ?? false,
         mealSelections: s.mealSelections,
@@ -90,12 +93,12 @@ export class OrdersService {
     });
 
     const { subtotalMinor, discountMinor, totalMinor } = this.pricing.calculate(
-      this.toPricingSlots(dto.deliverySlots, menuItemMap, addonMap),
+      this.toPricingSlots(deliverySlots, menuItemMap, addonMap),
       preset?.discountPercent ?? 0,
     );
 
     const kitchenId = await this.kitchen.getKitchenId();
-    const dated = dto.deliverySlots
+    const dated = deliverySlots
       .map((s) => ({ date: new Date(s.deliveryDate), skipped: !!s.isSkipped }))
       .sort((a, b) => a.date.getTime() - b.date.getTime());
     const startDate = toUtcMidnight(
@@ -120,7 +123,7 @@ export class OrdersService {
         discountMinor,
         totalMinor,
         slots: {
-          create: dto.deliverySlots.map((s) => ({
+          create: deliverySlots.map((s) => ({
             deliveryDate: new Date(s.deliveryDate),
             status: s.isSkipped ? 'SKIPPED' : 'SCHEDULED',
             mealSelections: {
@@ -450,6 +453,42 @@ export class OrdersService {
         },
       });
     });
+  }
+
+  // An active slot sent without selections gets one portion of the kitchen's
+  // pick for its date. No published pick is a client error, not a silent gap.
+  private async fillPicks(dto: CreateOrderDto) {
+    const needsPick = (s: CreateOrderDto['deliverySlots'][number]) =>
+      !s.isSkipped && !s.mealSelections?.length;
+    const period = dto.mealPeriod ?? 'LUNCH';
+    const picks = dto.deliverySlots.some(needsPick)
+      ? await this.weeklyMenu.findPicks(
+          dto.deliverySlots
+            .filter(needsPick)
+            .map((s) => new Date(s.deliveryDate)),
+          period,
+        )
+      : new Map<string, { id: string }>();
+
+    const errors: string[] = [];
+    const slots = dto.deliverySlots.map((s, i) => {
+      if (!needsPick(s))
+        return { ...s, mealSelections: s.mealSelections ?? [] };
+      const day = dateKey(new Date(s.deliveryDate));
+      const pick = picks.get(day);
+      if (!pick) {
+        errors.push(
+          `slots[${i}]: no published ${period.toLowerCase()} pick for ${day}, choose a meal`,
+        );
+        return { ...s, mealSelections: [] };
+      }
+      return {
+        ...s,
+        mealSelections: [{ quantity: 1, menuItemId: pick.id, addonIds: [] }],
+      };
+    });
+    if (errors.length > 0) throw new BadRequestException({ message: errors });
+    return slots;
   }
 
   private statusLabel(status: OrderStatus): string {

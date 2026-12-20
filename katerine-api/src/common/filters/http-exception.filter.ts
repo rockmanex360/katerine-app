@@ -64,7 +64,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return {
         message:
           typeof rawMessage === 'string' ? rawMessage : exception.message,
-        details: [],
+        details: Array.isArray(b['details']) ? b['details'] : [],
       };
     }
 
