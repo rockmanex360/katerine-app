@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-plus-jakarta-sans), system-ui, sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
+
+  /* Surfaces */
+  --color-cream: #fdf9f3;
+  --color-cream-panel: #f7f2ea;
+  --color-cream-soft: #fbf8f2;
+  --color-cream-input: #fdfbf7;
+  --color-cream-tag: #f4f0e9;
+  --color-image-placeholder: #f1ebe0;
+
+  /* Ink (text) */
+  --color-ink: #2b2b2b;
+  --color-ink-soft: #5c5850;
+  --color-ink-muted: #8a857c;
+  --color-ink-faint: #9b968c;
+  --color-neutral-text: #6b665d;
+
+  /* Ink borders (alpha), named by opacity */
+  --color-ink-14: rgba(43, 43, 43, 0.14);
+  --color-ink-12: rgba(43, 43, 43, 0.12);
+  --color-ink-10: rgba(43, 43, 43, 0.1);
+  --color-ink-08: rgba(43, 43, 43, 0.08);
+  --color-ink-07: rgba(43, 43, 43, 0.07);
+  --color-ink-06: rgba(43, 43, 43, 0.06);
+  --color-ink-16: rgba(43, 43, 43, 0.16);
+
+  /* Sage (brand) */
+  --color-sage: #a8c5a0;
+  --color-sage-hover: #97b78e;
+  --color-sage-deep: #7fa476;
+  --color-sage-ink: #243b1f;
+
+  /* Greens */
+  --color-green-link: #5b7a52;
+  --color-green-link-hover: #41603a;
+  --color-green-text: #4a6b42;
+  --color-green-deep: #3f5f37;
+  --color-green-soft: #edf3ea;
+  --color-green-chip: #e5efe1;
+  --color-green-ghost: #f5f8f3;
+
+  /* Amber / yellow */
+  --color-amber-badge-bg: #fbebdc;
+  --color-amber-badge-text: #8f5722;
+  --color-amber-chip-bg: #fbe6d4;
+  --color-amber-chip-text: #8f5722;
+  --color-yellow-note-bg: #faedce;
+  --color-yellow-note-text: #8f6a1d;
+  --color-star: #e39b4e;
+
+  /* Red */
+  --color-red-text: #a5443a;
+  --color-red-soft: #fbefec;
+
+  /* Disabled / skip */
+  --color-disabled-bg: #e5e1d8;
+  --color-skip-bg: #f7f3ec;
+  --color-skip-chip-bg: #ede9e1;
+  --color-skip-chip-text: #a39c90;
+
+  /* Radii */
+  --radius-pill: 999px;
+  --radius-2xl: 20px;
+  --radius-xl: 16px;
+  --radius-lg: 13px;
+  --radius-md: 12px;
+  --radius-sm: 10px;
+  --radius-xs: 8px;
+
+  /* Shadows */
+  --shadow-card: 0 2px 12px rgba(43, 43, 43, 0.06);
+  --shadow-floating: 0 8px 28px rgba(43, 43, 43, 0.12);
+  --shadow-preset-selected: 0 4px 16px rgba(127, 164, 118, 0.18);
+  --shadow-hover: 0 4px 18px rgba(43, 43, 43, 0.1);
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-sage);
+  outline-offset: 1px;
+}
+
+/* Tailwind v4 preflight leaves <button> at the browser default (arrow) cursor,
+   unlike <a>, which is always a pointer — align the two everywhere. */
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--color-sage-deep);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
