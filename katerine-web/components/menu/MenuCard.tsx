@@ -61,6 +61,11 @@ export const MenuCard = forwardRef<HTMLElement, MenuCardProps>(function MenuCard
           </div>
         )
       )}
+      {item.caloriesKcal > 0 && (
+        <p className="text-[12.5px] leading-[1.5] text-ink-muted tabular-nums">
+          {item.caloriesKcal} kcal · {item.proteinG} g protein · {item.carbsG} g carbs · {item.fatG} g fat
+        </p>
+      )}
     </article>
   );
 });

@@ -134,6 +134,10 @@ async function main() {
       priceMinor: item.price * 100,
       imagePath: item.image,
       tags: item.tags,
+      caloriesKcal: item.caloriesKcal,
+      proteinG: item.proteinG,
+      carbsG: item.carbsG,
+      fatG: item.fatG,
       isAvailable: true,
     };
     await prisma.menuItem.upsert({
