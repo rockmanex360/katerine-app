@@ -119,6 +119,7 @@ Verification: API `npm run build` OK and `npx jest` 262/262; web `npm run build`
 - `useRequireAuth` and the `(steps)` layout wait for `hydrated`, so a reload on `/account/orders` or a protected order step no longer bounces to `/auth`.
 - Known ceiling: token in localStorage is readable by XSS; an httpOnly cookie would be the upgrade.
 - **Copy deviation from Figma:** the auth footnote "Session is kept in memory, not localStorage." is now "You stay signed in on this device." (it was no longer true).
+- Auth inputs now opt out of browser autofill (Irvan request 2026-12-26).
 
 **Verification:** web `npm run build` and `npm run lint` clean (`/order/payment` is in the route list). No browser run and no servers started.
 
