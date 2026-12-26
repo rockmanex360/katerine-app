@@ -16,8 +16,7 @@ interface ImagePlaceholderProps {
   tone?: keyof typeof TONES;
 }
 
-/** Empty image slot, no real images anywhere. Callers add a literal JSX
- * comment alongside naming what image belongs there. */
+/** Empty image slot, shown where there is no photo. */
 export function ImagePlaceholder({ className, caption, tone = "clay" }: ImagePlaceholderProps) {
   return (
     <div

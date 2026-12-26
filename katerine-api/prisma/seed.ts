@@ -132,7 +132,7 @@ async function main() {
       cuisine: (item.cuisine as Cuisine | null) ?? null,
       planGoal: (item.planGoal as PlanGoal | null) ?? null,
       priceMinor: item.price * 100,
-      imageUrl: null,
+      imagePath: item.image,
       tags: item.tags,
       isAvailable: true,
     };

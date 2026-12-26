@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { Photo } from "@/components/ui/Photo";
 import { buttonClasses } from "@/components/ui/Button";
 import { cuisineLabel, formatFromPrice, goalLabel } from "./data";
 import type { WeeklyDinner } from "@/lib/landing";
@@ -59,7 +60,17 @@ export function Hero({ fromPriceMinor, dinner, dinnerDate }: HeroProps) {
       </div>
 
       <div className="relative box-content min-w-0 flex-[1_1_520px] sm:pb-14 sm:pl-14">
-        <ImagePlaceholder tone="linen" className="aspect-[5/4] w-full !rounded-[32px]" />
+        {/* From sm up the phone covers the lower left, so zoom from the left to move the food clear of it. */}
+        <Photo
+          src={dish?.imageUrl}
+          srcSet={dish?.imageSrcSet}
+          sizes="(max-width: 639px) 120vw, 920px"
+          alt={dishName}
+          imgClassName="scale-[1.15] sm:origin-left sm:scale-150"
+          priority
+          className="aspect-[5/4] w-full rounded-[32px]"
+          fallback={<ImagePlaceholder tone="linen" className="aspect-[5/4] w-full !rounded-[32px]" />}
+        />
         <div className="relative -mt-24 box-content w-[286px] sm:absolute sm:bottom-0 sm:left-0 sm:m-0 max-w-[calc(100%-20px)] rounded-[44px] bg-bezel p-2.5 shadow-[0_30px_60px_-20px_rgb(22_24_23/0.45),0_10px_24px_-12px_rgb(22_24_23/0.3)]">
           <div className="flex flex-col gap-3.5 rounded-[35px] bg-canvas px-[18px] pt-[26px] pb-5">
             <div className="flex items-baseline justify-between">

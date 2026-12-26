@@ -13,7 +13,7 @@ import { LandingFooter } from "@/components/landing/LandingFooter";
 import type { DemoDay } from "@/components/landing/SkipDemo";
 import { FALLBACK_WEEK } from "@/components/landing/data";
 import { addDays, dateChipParts } from "@/lib/format";
-import { currentWeekStart, getFromPriceMinor, getWeeklyDinners, jakartaToday, nextDinnerDate } from "@/lib/landing";
+import { currentWeekStart, getFromPriceMinor, getSitePhotos, getWeeklyDinners, jakartaToday, nextDinnerDate } from "@/lib/landing";
 
 // Rendered per request so the dates are always this week's; the API fetches are cached for a minute.
 export const dynamic = "force-dynamic";
@@ -44,7 +44,11 @@ function demoDay(date: string, dish: string): DemoDay {
 }
 
 export default async function Home() {
-  const [dinners, fromPriceMinor] = await Promise.all([getWeeklyDinners(), getFromPriceMinor()]);
+  const [dinners, fromPriceMinor, photos] = await Promise.all([
+    getWeeklyDinners(),
+    getFromPriceMinor(),
+    getSitePhotos(),
+  ]);
 
   const demoDays =
     dinners.length > 0
@@ -63,8 +67,8 @@ export default async function Home() {
         {dinners.length > 0 && <ThisWeek dinners={dinners} />}
         <AppFeatures days={demoDays} />
         <Plans fromPriceMinor={fromPriceMinor} />
-        <Offices />
-        <Kitchen />
+        <Offices photo={photos.officeLunch} />
+        <Kitchen photo={photos.kitchen} />
         <Faq />
         <FinalCta />
       </main>

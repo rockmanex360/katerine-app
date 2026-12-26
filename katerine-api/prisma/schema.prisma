@@ -92,7 +92,7 @@ model MenuItem {
   cuisine      Cuisine?
   planGoal     PlanGoal?
   priceMinor   Int
-  imageUrl     String?
+  imagePath    String?
   tags         String[]
   isAvailable  Boolean          @default(true)
   weeklyDishes WeeklyMenuDish[]

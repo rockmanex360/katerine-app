@@ -1,9 +1,11 @@
 import { buttonClasses } from "@/components/ui/Button";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { Photo } from "@/components/ui/Photo";
+import type { SitePhoto } from "@/lib/types";
 
 const POINTS = ["Daily lunch boxes", "Meetings & parties", "Monthly invoice", "Up to 20% off"];
 
-export function Offices() {
+export function Offices({ photo }: { photo: SitePhoto | null }) {
   return (
     <section id="office" aria-labelledby="office-h" className="scroll-mt-20 bg-brand text-on-brand">
       <div className="mx-auto flex max-w-[1288px] flex-wrap items-center gap-x-16 gap-y-12 px-6 py-16 md:py-[104px]">
@@ -30,7 +32,14 @@ export function Offices() {
             </a>
           </div>
         </div>
-        <ImagePlaceholder tone="forest" className="aspect-[4/3] min-w-0 flex-[1_1_440px] !rounded-[28px]" />
+        <Photo
+          src={photo?.src}
+          srcSet={photo?.srcSet}
+          sizes="(max-width: 1023px) 100vw, 600px"
+          alt="Colleagues sharing lunch around an office table"
+          className="aspect-[4/3] min-w-0 flex-[1_1_440px] rounded-[28px]"
+          fallback={<ImagePlaceholder tone="forest" className="aspect-[4/3] min-w-0 flex-[1_1_440px] !rounded-[28px]" />}
+        />
       </div>
     </section>
   );

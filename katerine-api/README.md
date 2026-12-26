@@ -267,6 +267,9 @@ docker compose up -d
 npx prisma migrate dev
 npm run seed
 
+# Upload the photos to the local bucket (see Photos below):
+npm run photos:upload
+
 # Start dev server with hot reload:
 npm run start:dev
 ```
@@ -274,10 +277,34 @@ npm run start:dev
 The API starts on port 3000. Swagger docs are at `/api/swagger`.
 
 Docker Compose runs Postgres 16 (port 5432, user `katerine`,
-password `katerine_dev`, database `katerine_db`).
+password `katerine_dev`, database `katerine_db`) and Azurite (port 10000).
 
 Production deployment targets Neon (serverless PostgreSQL) in
 ap-southeast-1.
+
+---
+
+## Photos
+
+Photos are stored in a bucket, not in git or the database. Locally it is Azurite
+(service `azurite` in Docker Compose, port 10000), later Azure Blob Storage.
+
+| Variable | Used by | What it is |
+|---|---|---|
+| `AZURE_STORAGE_CONNECTION_STRING` | upload script | Storage account to upload to |
+| `AZURE_STORAGE_CONTAINER` | upload script | Container name, default `images` |
+| `IMAGE_BASE_URL` | API | Public URL of the container |
+
+`npm run photos:upload [-- <folder>]` reads the originals from `../images` by
+default. `prisma/seed-data/photos.json` maps each file name to a key, and each
+photo is uploaded as `<key>-480.webp` and `<key>-960.webp`. A missing or
+unlisted file stops the run before anything is uploaded, and unchanged files are
+skipped. The script creates the container with public read access for blobs.
+
+`MenuItem.imagePath` holds the key. The API returns `imageUrl` and
+`imageSrcSet` with every menu item, and `photos` with the company profile. All
+are null without `IMAGE_BASE_URL`. Files are cached for a year, so publish a
+changed photo under a new key.
 
 ---
 
@@ -290,7 +317,8 @@ ap-southeast-1.
 - **class-validator / class-transformer** — DTO validation
 - **bcryptjs** — password hashing
 - **Jest** — unit and e2e tests
-- **Docker Compose** — local Postgres
+- **Docker Compose** — local Postgres and Azurite
+- **Azure Blob Storage** — photos
 - **Neon** — production database
 
 ---

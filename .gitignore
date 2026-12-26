@@ -10,6 +10,9 @@ dist/
 coverage/
 *.tsbuildinfo
 
+# Original photos. They are uploaded to the image bucket, never committed.
+/images/
+
 # Secrets
 .env
 .env.*

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { Photo } from "@/components/ui/Photo";
 import { dateChipParts, formatCurrency } from "@/lib/format";
 import type { WeeklyDinner } from "@/lib/landing";
 import { cuisineLabel } from "./data";
@@ -27,10 +28,21 @@ export function ThisWeek({ dinners }: { dinners: WeeklyDinner[] }) {
           const chip = dateChipParts(date);
           return (
             <li key={date} className="flex flex-col gap-3.5">
-              <ImagePlaceholder
-                tone={TONES[i % TONES.length]}
-                caption={pick.name}
-                className="aspect-[4/5] w-full !rounded-[22px] !p-3.5"
+              {/* The food sits left of centre, so the narrow crop leans left. It also needs a wide source. */}
+              <Photo
+                src={pick.imageUrl}
+                srcSet={pick.imageSrcSet}
+                sizes="(max-width: 767px) 85vw, (max-width: 1279px) 50vw, 430px"
+                alt={pick.name}
+                imgClassName="object-[25%_50%] scale-[1.15]"
+                className="aspect-[4/5] w-full rounded-[22px]"
+                fallback={
+                  <ImagePlaceholder
+                    tone={TONES[i % TONES.length]}
+                    caption={pick.name}
+                    className="aspect-[4/5] w-full !rounded-[22px] !p-3.5"
+                  />
+                }
               />
               <article className="flex flex-col gap-1">
                 <span className="text-[12.5px] font-semibold tracking-[0.02em] text-ink-muted">

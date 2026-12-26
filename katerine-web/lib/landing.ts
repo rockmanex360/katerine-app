@@ -1,5 +1,5 @@
 import { addDays, isWeekend, toDateKey } from "@/lib/format";
-import type { MenuItem } from "@/lib/types";
+import type { CompanyProfile, MenuItem } from "@/lib/types";
 
 export interface WeeklyDinner {
   date: string;
@@ -40,6 +40,12 @@ export async function getWeeklyDinners(): Promise<WeeklyDinner[]> {
     if (isPick(pick)) dinners.push({ date: day.date, pick });
   }
   return dinners.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The kitchen and office photos, each null when there is none to show. */
+export async function getSitePhotos(): Promise<CompanyProfile["photos"]> {
+  const profile = await getPublic<Partial<CompanyProfile>>("/company-profile");
+  return profile?.photos ?? { kitchen: null, officeLunch: null };
 }
 
 /** Lowest price of an available main dish, in minor units. */

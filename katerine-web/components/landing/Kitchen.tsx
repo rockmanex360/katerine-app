@@ -1,12 +1,21 @@
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { Photo } from "@/components/ui/Photo";
+import type { SitePhoto } from "@/lib/types";
 
-export function Kitchen() {
+export function Kitchen({ photo }: { photo: SitePhoto | null }) {
   return (
     <section
       aria-labelledby="kitchen-h"
       className="mx-auto flex max-w-[1288px] flex-wrap-reverse items-center gap-x-16 gap-y-12 px-6 py-16 md:py-28"
     >
-      <ImagePlaceholder tone="linen" className="aspect-[5/4] min-w-0 flex-[1_1_440px] !rounded-[28px]" />
+      <Photo
+          src={photo?.src}
+          srcSet={photo?.srcSet}
+          sizes="(max-width: 1023px) 110vw, 640px"
+          alt="Chefs packing meal boxes in a commercial kitchen"
+          className="aspect-[5/4] min-w-0 flex-[1_1_440px] rounded-[28px]"
+          fallback={<ImagePlaceholder tone="linen" className="aspect-[5/4] min-w-0 flex-[1_1_440px] !rounded-[28px]" />}
+        />
       <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-6">
         <h2
           id="kitchen-h"
