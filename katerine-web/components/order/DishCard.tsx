@@ -17,9 +17,14 @@ interface DishCardProps {
   onAdd: () => void;
   disabled?: boolean;
   addLabel?: string;
+  /** Shows a minus button next to the plus when count > 0. */
+  onRemove?: () => void;
 }
 
-export function DishCard({ name, priceMinor, src, srcSet, tone, count, onAdd, disabled, addLabel }: DishCardProps) {
+const roundBtn =
+  "press flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface text-brand hover:border-line-hover disabled:opacity-50";
+
+export function DishCard({ name, priceMinor, src, srcSet, tone, count, onAdd, disabled, addLabel, onRemove }: DishCardProps) {
   const shape = "aspect-[3/2] w-full rounded-[10px]";
   return (
     // The 2px border is always there (transparent when idle) so selecting never shifts the grid.
@@ -48,15 +53,29 @@ export function DishCard({ name, priceMinor, src, srcSet, tone, count, onAdd, di
       <p className="truncate px-1 text-[13.5px] font-semibold text-ink">{name}</p>
       <div className="flex h-7 items-center justify-between px-1">
         <span className="text-[13px] text-ink-muted">{formatCurrency(priceMinor)}</span>
-        <button
-          type="button"
-          onClick={onAdd}
-          disabled={disabled}
-          aria-label={addLabel ?? `Add ${name}`}
-          className="press flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface text-brand hover:border-line-hover disabled:opacity-50"
-        >
-          <Icon name="plus" size={14} />
-        </button>
+        <div className="flex items-center gap-1.5">
+          {count > 0 && onRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              disabled={disabled}
+              aria-label={`Remove ${name}`}
+              title={`Remove ${name}`}
+              className={roundBtn}
+            >
+              <Icon name="minus" size={14} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onAdd}
+            disabled={disabled}
+            aria-label={addLabel ?? `Add ${name}`}
+            className={roundBtn}
+          >
+            <Icon name="plus" size={14} />
+          </button>
+        </div>
       </div>
     </div>
   );

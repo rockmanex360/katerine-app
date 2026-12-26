@@ -50,8 +50,11 @@ export default function AddOnsPage() {
               priceMinor={a.priceMinor}
               tone={TONES[i % TONES.length]}
               count={mine.includes(a.id) ? 1 : 0}
-              onAdd={() => toggleAddon(person.id, a.id)}
-              addLabel={`${mine.includes(a.id) ? "Remove" : "Add"} ${a.name}`}
+              onAdd={() => {
+                if (!mine.includes(a.id)) toggleAddon(person.id, a.id);
+              }}
+              onRemove={mine.includes(a.id) ? () => toggleAddon(person.id, a.id) : undefined}
+              addLabel={`Add ${a.name}`}
             />
           ))}
         </div>

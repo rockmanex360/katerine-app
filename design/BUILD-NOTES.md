@@ -93,3 +93,11 @@ Second pass for `REVIEW-KAT65.md`. All 11 items are applied.
 11. **Dead code removed:** `datesBetween` and `formatSkippedRange` in `lib/format.ts`, and the `checkout` gate message in `app/auth/page.tsx`.
 
 Verification: API `npm run build` OK and `npx jest` 262/262; web `npm run build` and `npm run lint` clean. No browser run: Playwright isn't installed in the repo.
+
+### Add-on minus button (Irvan request 2026-12-26)
+
+- `DishCard` takes an optional `onRemove`. When `count > 0 && onRemove`, it shows a 7x7 round minus button (`aria-label`/`title` "Remove <name>") to the left of the plus.
+- `Icon` gets a `minus` path (`M5 12h14`), the same stroke style as `plus`.
+- `/order/add-ons`: `onRemove` is passed only for selected add-ons. The plus only toggles ON, so it never removes silently. `addLabel` is always "Add <name>".
+- The Meals picker doesn't pass `onRemove`, so it renders as before. Store logic is untouched.
+- Verification: web `npm run build` and `npm run lint` both clean. No browser run, and no servers were started.
