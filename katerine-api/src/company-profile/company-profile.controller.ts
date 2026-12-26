@@ -13,6 +13,6 @@ export class CompanyProfileController {
   })
   @Get()
   get() {
-    return this.service.get();
+    return this.service.getPublic();
   }
 }

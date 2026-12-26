@@ -55,6 +55,7 @@ npm install
 npx prisma generate
 npx prisma migrate deploy
 npm run seed
+npm run photos:upload   # needs the original photos in images/, see below
 npm run start:dev
 
 # 2. Web on http://localhost:3001, in a second terminal
@@ -65,6 +66,16 @@ npm run dev -- -p 3001
 ```
 
 API docs: http://localhost:3000/api/swagger
+
+### Photos
+
+The food, kitchen and office photos are AI-generated for this portfolio demo. Photos are kept in a storage bucket, never in git. Locally the bucket is Azurite, the Azure Storage emulator, which `docker compose up -d` starts on port 10000. In the cloud it is Azure Blob Storage, and only the environment variables differ.
+
+1. Put the original photos in `images/` at the repository root. The folder is ignored by git, and its file names must match `katerine-api/prisma/seed-data/photos.json`.
+2. Copy the `AZURE_STORAGE_*` and `IMAGE_BASE_URL` lines from `.env.example` to `katerine-api/.env` if your `.env` predates them.
+3. In `katerine-api/`, run `npm run photos:upload`. Add `-- <folder>` to upload from somewhere else. A rerun uploads only what changed.
+
+Without the upload, or without `IMAGE_BASE_URL`, the site shows its placeholders.
 
 ---
 

@@ -8,6 +8,7 @@ import {
   Min,
 } from 'class-validator';
 import { Cuisine, MenuCategory, PlanGoal } from '@prisma/client';
+import { IsImagePath } from '../../common/images/is-image-path';
 
 export class UpdateMenuItemDto {
   @IsOptional()
@@ -37,8 +38,8 @@ export class UpdateMenuItemDto {
   priceMinor?: number;
 
   @IsOptional()
-  @IsString()
-  imageUrl?: string;
+  @IsImagePath()
+  imagePath?: string | null;
 
   @IsOptional()
   @IsArray()

@@ -18,6 +18,7 @@ export function LandingFooter() {
           </a>
         </span>
         <span>© {new Date().getFullYear()} Katerine</span>
+        <span className="w-full text-[13px]">Photos are AI-generated for this demo.</span>
       </div>
     </footer>
   );

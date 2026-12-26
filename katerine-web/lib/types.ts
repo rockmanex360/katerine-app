@@ -41,6 +41,12 @@ export interface CompanyProfile {
   leadTimeDays: number;
   /** Jakarta time, 24-hour HH:MM. */
   cutoffTime: string;
+  photos: { kitchen: SitePhoto | null; officeLunch: SitePhoto | null };
+}
+
+export interface SitePhoto {
+  src: string;
+  srcSet: string;
 }
 
 export interface MenuItem {
@@ -52,6 +58,7 @@ export interface MenuItem {
   planGoal: PlanGoal | null;
   priceMinor: number;
   imageUrl: string | null;
+  imageSrcSet: string | null;
   tags: string[];
   isAvailable: boolean;
 }
