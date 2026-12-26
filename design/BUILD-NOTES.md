@@ -121,3 +121,11 @@ Verification: API `npm run build` OK and `npx jest` 262/262; web `npm run build`
 - **Copy deviation from Figma:** the auth footnote "Session is kept in memory, not localStorage." is now "You stay signed in on this device." (it was no longer true).
 
 **Verification:** web `npm run build` and `npm run lint` clean (`/order/payment` is in the route list). No browser run and no servers started.
+
+## Menu macros (KAT-66)
+
+- `MenuItem` gained `caloriesKcal`, `proteinG`, `carbsG`, `fatG` (Int, per portion). Migration `20261228000000_menu_macros` adds them NOT NULL DEFAULT 0 (the Prisma schema carries the same `@default(0)`, so admin create keeps working without them).
+- `seed-data/menu.json`: all 75 items carry AI-estimated values; `kcal` = 4p + 4c + 9f rounded to 5 (teas/infused water hand-set to 2–10 kcal). `seed.ts` writes them on upsert. `menu.spec.ts` asserts integers, sane ranges and ±15 % energy consistency (10 kcal floor for near-zero drinks).
+- API: the menu endpoints return whole rows, so the four fields appear with no service change. Admin create/update DTOs do **not** accept them yet (admin cannot edit macros).
+- Web: `MenuItem` type + one muted 12.5px line on `MenuCard` (hidden when `caloriesKcal` is 0).
+- **Verification:** `migrate deploy`, `seed`, `nest build` OK; jest 26 suites / 263 tests pass; `GET /api/menu` → 75 items, 75 with kcal > 0; kcal ranges MAIN 480–740, SIDE 55–240, DRINK 2–335; web build and lint clean.

@@ -96,6 +96,10 @@ model MenuItem {
   imagePath    String?
   tags         String[]
   isAvailable  Boolean          @default(true)
+  caloriesKcal Int              @default(0)
+  proteinG     Int              @default(0)
+  carbsG       Int              @default(0)
+  fatG         Int              @default(0)
   weeklyDishes WeeklyMenuDish[]
 
   @@index([kitchenId])

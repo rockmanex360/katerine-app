@@ -60,6 +60,10 @@ export interface MenuItem {
   imageUrl: string | null;
   imageSrcSet: string | null;
   tags: string[];
+  caloriesKcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
   isAvailable: boolean;
 }
 
