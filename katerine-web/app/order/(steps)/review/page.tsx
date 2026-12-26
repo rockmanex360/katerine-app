@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api/client";
 import { getCompanyProfile } from "@/lib/api/companyProfile";
 import { getMe } from "@/lib/api/auth";
 import { getMenu } from "@/lib/api/menu";
-import { cancelOrder, createOrder, payOrder } from "@/lib/api/orders";
+import { cancelOrder, createOrder } from "@/lib/api/orders";
 import { useApi } from "@/lib/useApi";
 import { formatCurrency, formatDayShort, formatDiscount } from "@/lib/format";
 import { effectivePicks, estimate, periodLabel, periodsInUse, toCreateOrderRequests, tracks } from "@/lib/pricing";
@@ -62,7 +62,9 @@ export default function ReviewPage() {
     setError(null);
     try {
       // Orders made by an earlier attempt live in the draft: paid ones are skipped, unpaid ones reused (or cancelled if the plan changed).
+      // Payment itself happens on /order/payment; here we only make sure each period has a PENDING_PAYMENT order.
       const store = useOrderStore.getState();
+      const ids: string[] = [];
       for (const req of toCreateOrderRequests(draft)) {
         const period = req.mealPeriod!;
         const sig = JSON.stringify(req);
@@ -76,14 +78,13 @@ export default function ReviewPage() {
           entry = { orderId: (await createOrder(req)).id, sig, paid: false };
           store.setPlaced(period, entry);
         }
-        await payOrder(entry.orderId);
-        store.setPlaced(period, { ...entry, paid: true });
+        ids.push(entry.orderId);
       }
-      // Known limit: orders are created and paid one by one with no cross-order transaction; a multi-period order on the server would remove the partial-failure case.
-      const first = Object.values(useOrderStore.getState().placed)[0];
-      router.push(`/order/success?orderId=${first?.orderId}`);
+      // Known limit: orders are created one by one with no cross-order transaction; a multi-period order on the server would remove the partial-failure case.
+      if (ids.length) router.push(`/order/payment?orderIds=${ids.join(",")}`);
+      else router.push(`/order/success?orderId=${Object.values(useOrderStore.getState().placed)[0]?.orderId}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Payment failed. Try again.");
+      setError(err instanceof ApiError ? err.message : "Couldn't place your order. Try again.");
       setBusy(false);
     }
   }

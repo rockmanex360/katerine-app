@@ -101,3 +101,23 @@ Verification: API `npm run build` OK and `npx jest` 262/262; web `npm run build`
 - `/order/add-ons`: `onRemove` is passed only for selected add-ons. The plus only toggles ON, so it never removes silently. `addLabel` is always "Add <name>".
 - The Meals picker doesn't pass `onRemove`, so it renders as before. Store logic is untouched.
 - Verification: web `npm run build` and `npm run lint` both clean. No browser run, and no servers were started.
+
+## Payment pending page and persistent session (Irvan request 2026-12-26)
+
+**Payment pending page**
+- New `/order/payment` (`app/order/payment/page.tsx`), outside the `(steps)` group like `/order/success`: no stepper, same shell and Container/Panel tokens. Query: `?orderIds=a,b` (always a comma list, one id for a single period).
+- `/order/review` Pay now only creates, reuses or cancels-and-recreates the PENDING_PAYMENT order(s) (same `placed`/`sig` logic) and then pushes to `/order/payment`. It no longer calls `payOrder`. If every period is already paid it goes straight to `/order/success`. The error fallback copy is now "Couldn't place your order. Try again."
+- The payment page loads the orders with `getOrder`, shows total (sum of `totalMinor`), the method from the draft (QRIS / Bank transfer / Card), the order reference ids, and a visual 2:00 countdown (mm:ss). Nothing is polled.
+- "Complete payment" (with a "Stub: ..." hint) calls `payOrder` for each non-CONFIRMED order in sequence, marks `placed[period].paid`, then goes to `/order/success?orderId=<first>`. Errors show inline and the button is disabled while busy.
+- At 0:00 the heading becomes "Payment time is up." with a "Back to review" button; the Complete button is hidden. The orders stay PENDING_PAYMENT, and Pay on Review reuses them.
+- No ids or load failure: `router.replace("/order/review")` (which bounces to `/order` when there is no draft). Orders already CONFIRMED (reload after paying): straight to `/order/success`.
+- Countdown restarts on reload (visual only, the server has no payment expiry).
+- No API change: `POST /orders` returns PENDING_PAYMENT and `POST /orders/:id/pay` moves it to CONFIRMED, which is all this needs.
+
+**Persistent session**
+- `store/authStore.ts` uses zustand `persist` (localStorage key `katerine-auth`, only `token` and `user`) with `skipHydration`. `components/layout/AuthHydrator.tsx` (mounted in the root layout) rehydrates after mount so server and client first renders match, then sets `hydrated`. `logout()` clears the state and persist writes it out.
+- `useRequireAuth` and the `(steps)` layout wait for `hydrated`, so a reload on `/account/orders` or a protected order step no longer bounces to `/auth`.
+- Known ceiling: token in localStorage is readable by XSS; an httpOnly cookie would be the upgrade.
+- **Copy deviation from Figma:** the auth footnote "Session is kept in memory, not localStorage." is now "You stay signed in on this device." (it was no longer true).
+
+**Verification:** web `npm run build` and `npm run lint` clean (`/order/payment` is in the route list). No browser run and no servers started.

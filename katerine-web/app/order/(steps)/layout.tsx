@@ -17,6 +17,7 @@ export default function StepsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [hydrated, setHydrated] = useState(false);
   const user = useAuthStore((s) => s.user);
+  const authReady = useAuthStore((s) => s.hydrated);
   const draft = useOrderStore();
 
   // The draft lives in sessionStorage; read it after mount so the first render matches the server's.
@@ -40,13 +41,13 @@ export default function StepsLayout({ children }: { children: ReactNode }) {
   const redirectTo = current > reachable ? STEPS[reachable].href : current === ACCOUNT && user ? STEPS[DELIVERY].href : null;
 
   useEffect(() => {
-    if (hydrated && redirectTo) router.replace(redirectTo);
-  }, [hydrated, redirectTo, router]);
+    if (hydrated && authReady && redirectTo) router.replace(redirectTo);
+  }, [hydrated, authReady, redirectTo, router]);
 
   return (
     <Container className="flex flex-col gap-5 py-9">
       <Stepper current={current} locked={user ? [ACCOUNT] : []} />
-      {hydrated && !redirectTo ? children : <PageLoading />}
+      {hydrated && authReady && !redirectTo ? children : <PageLoading />}
     </Container>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Header } from "@/components/layout/Header";
+import { AuthHydrator } from "@/components/layout/AuthHydrator";
 import { Footer } from "@/components/layout/Footer";
 import { AppMain, HideOnLanding } from "@/components/layout/Chrome";
 import "./globals.css";
@@ -31,6 +32,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${plusJakartaSans.variable} ${inter.variable} h-full`}>
       <body className="min-h-full flex flex-col">
+        <AuthHydrator />
         <HideOnLanding>
           <Header />
         </HideOnLanding>
