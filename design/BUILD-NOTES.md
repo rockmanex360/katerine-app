@@ -129,3 +129,10 @@ Verification: API `npm run build` OK and `npx jest` 262/262; web `npm run build`
 - API: the menu endpoints return whole rows, so the four fields appear with no service change. Admin create/update DTOs do **not** accept them yet (admin cannot edit macros).
 - Web: `MenuItem` type + one muted 12.5px line on `MenuCard` (hidden when `caloriesKcal` is 0).
 - **Verification:** `migrate deploy`, `seed`, `nest build` OK; jest 26 suites / 263 tests pass; `GET /api/menu` → 75 items, 75 with kcal > 0; kcal ranges MAIN 480–740, SIDE 55–240, DRINK 2–335; web build and lint clean.
+
+**Macro pills inside the photo (Irvan request 2026-12-26)**
+- The muted macro line under `MenuCard` is gone; macros now sit in the photo as a glass-pill stack at the top-left (`absolute top-2.5 left-2.5`).
+- Pills: `${kcal} kcal` (bg-white/85), then `g protein` and `g carbs` (bg-white/70) only when > 0; fat is not shown. No overlay when `caloriesKcal` is 0.
+- The photo and its `ImagePlaceholder` fallback now share a `relative` wrapper, so the overlay works for both.
+- Pills are `pointer-events-none` and `aria-hidden`; one `sr-only` span carries "650 kcal, 30 g protein, 60 g carbs".
+- Only `MenuCard.tsx` changed; filters, order flow and API are untouched.
