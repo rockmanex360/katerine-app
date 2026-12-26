@@ -44,6 +44,17 @@ describe('AuthService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('checkEmail reports whether the email is registered', async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({ id: '1' });
+    await expect(service.checkEmail('a@a.com')).resolves.toEqual({
+      exists: true,
+    });
+    prisma.user.findUnique.mockResolvedValueOnce(null);
+    await expect(service.checkEmail('b@a.com')).resolves.toEqual({
+      exists: false,
+    });
+  });
+
   it('rejects login for unknown email', async () => {
     prisma.user.findUnique.mockResolvedValue(null);
 

@@ -1,0 +1,95 @@
+# KAT-65 build notes
+
+All 12 checklist steps of BUILD-PLAN §6 are done, with every §0 default (D1–D16) applied. Nothing is committed.
+
+## Changes per step
+
+1. **Backend (B1–B4)**
+   - `POST /api/auth/check-email` returns `{exists}`: new `check-email.dto.ts`, controller, service, +1 spec.
+   - `User.phone String?`: schema, migration `20261227090000_user_phone`, `CreateUserDto.phone` (`@MaxLength(20)`), written by `register`.
+   - `PricingService`: the discount base is meals only (`menuItemPriceMinor × quantity`). +1 spec, "discounts meals only, not add-ons".
+   - Seed data: 4 `DRINK` add-ons in `sample-data.json`. Protein tags on 37 mains in `menu.json`, per §4.3 as written. `m7`, `m11` and `m14` are tagged Chicken per the plan even though the dishes are ambiguous. `Veg` is untouched. `m15` has no protein tag.
+2. **Foundations**
+   - `--radius-panel`, `Panel`, the `search` icon, format helpers (`formatDayShort`, `formatDayMonth`, `formatWeekday`, `formatDateRange`, `formatDiscount`).
+   - `RegisterRequest.phone`, `checkEmail()`, and `SavedAddresses` now exports its default city/lat/lng/postal constants.
+3. **Store and pricing**
+   - `orderStore` is rewritten: zustand `persist`, sessionStorage, `skipHydration`.
+   - `lib/pricing.ts` is rewritten: `tracks`, `effectivePicks`, `mirrorSource`, `remaining`, `estimate`, `trackTotal`, `toCreateOrderRequests`.
+   - Deleted 15 files: the old order and checkout pages and components, `DateChip`, `presetCopy`.
+4. **Shell**
+   - `Stepper`, `SummaryCard`, `OptionRow`, `DishCard`.
+   - `(steps)/layout.tsx` holds the hydration gate and the step guard. The Account step is locked (not a link) once signed in.
+   - Header: "Sign in" in ink, wordmark weight 700.
+5. **Plan**, 6. **Meals** (including the mirrored 2b view and the Same-as-Person-1 switch), 7. **Add-ons**, 8. **Account**, 9. **Delivery**, 10. **Review & pay**, 11. **Success**: all built as specified.
+
+## Deviations from the plan
+
+- **Discount percent in the draft.** The draft stores `discountPercent` (set by `setPreset`) instead of re-fetching presets on every page. The `start` of a plan is still validated server-side.
+- **Draft reset on the success page.** `reset()` runs on mount of `/order/success`, not on Pay. Resetting on Pay made the step guard bounce the user to Plan mid-navigation.
+- **Add-ons row hidden when 0.** The Review "Add-ons" summary row is hidden when the add-ons total is 0. The discount row is also hidden when 0.
+- **Pay retry.** Review keeps the created orders in a ref, so a retry after a failed payment doesn't create duplicate orders. The ref is lost on a reload, which leaves the orders PENDING in My orders.
+- **No "change email" link on Account stage 2/3.** The plan only said "recommend". Nothing outside the design's copy was added. A reload resets the stage.
+- **Address form copy.** Fields are "Label" and "Address", and the button is "Add address". This copy is improvised, as the plan allows for undesigned states.
+- **Lint workaround.** The Plan page initialises the schedule with an inline promise chain rather than the shared `build()`, to satisfy `react-hooks/set-state-in-effect`.
+
+## Bug found and fixed during the smoke run
+
+The pre-selected delivery window carried its `note` field into the store, and the API rejected it (`deliveryWindow.property note should not exist`). It now stores only `{start, end}`.
+
+## Verification
+
+- **API**
+  - `npm run build` passes. `npx jest`: 26 suites, 262 tests, all pass.
+  - `npx prisma migrate deploy` applied `20261227090000_user_phone`. `npm run seed` ran.
+- **Web**
+  - `npm run build` passes clean. `npm run lint` passes with no warnings.
+- **API smoke (curl, :3000)**
+  - `check-email` returns `false` for an unknown email and `true` after register.
+  - Register accepts `phone`.
+  - `/api/addons` returns 7 rows, 4 of them `DRINK`.
+  - `/api/menu?category=MAIN` returns 40 mains with protein tags and image URLs.
+- **Web smoke (built app on :3100, then killed)**
+  - `/order`, `/meals`, `/add-ons`, `/account`, `/delivery`, `/review`, `/success` all return 200.
+  - SSR HTML only shows "Loading…", because of the hydration gate. The h1 copy was verified in a real browser instead.
+  - Playwright-core in `/tmp`, so not in the repo. Full flow: new user, 2 people, add-on, register with phone, add address, Pay, success, auto-redirect to My orders.
+  - A deep link with no draft redirects to `/order`. No console errors in any run.
+- **Server totals match the UI.**
+  - Mixed lunch+dinner run: two orders, both CONFIRMED.
+  - UI: meals Rp 470.000, add-ons Rp 60.000, discount −Rp 23.500, total Rp 506.500.
+  - Server: subtotal 53.000.000 minor, discount 2.350.000 minor, total 50.650.000 minor. These are the same amounts, summed across both orders.
+- **Copy check** (design start date 2027-01-04): 173 expected strings, 156 found.
+  - Present on the route: all Plan, Meals, Add-ons, Account, Delivery, Review and Success strings, including the placeholders.
+  - Intentionally or structurally missing:
+    - `Continue with Google` (D6).
+    - `Mon, 4 Jan 2027` (native date input, browser-owned format).
+    - `Grilled Chicken & Greens` (the API name is "Grilled Chicken, Quinoa & Greens").
+    - `Office`, `Menara Arka…` and the `Home · …, Jakarta Selatan` strings (sample addresses).
+    - The totals `Rp 156.000`, `Rp 255.000`, `Rp 469.000`, `Rp 529.000`, `Rp 505.550`, `−Rp 23.450` and `Pick 2 more` / `3 of 5 meals` (depend on the sample picks).
+    - `No account for sari@example.com yet.` (the email is dynamic).
+
+## Unknown or left out
+
+- Hover, focus, disabled and off-switch colours are not in the design. Existing tokens were used.
+- Mobile and tablet layouts are simple stacking, as the plan says.
+- Google sign-in, real payments, add-on photos, auth rate limiting: out of scope (§9).
+- The 4 new drinks have no photos (tinted placeholders).
+- A client estimate can differ from the server by under one minor unit when two orders each floor their discount.
+- Plan tab labels use the preset's `workingDays`, so they follow the seed data.
+
+## Review fixes
+
+Second pass for `REVIEW-KAT65.md`. All 11 items are applied.
+
+1. **Address auto-select:** the delivery page takes `retry` from `useApi(getMyAddresses)` and calls it after `createAddress`, so `data` is cleared and the pre-select effect waits for the list that contains the new address. The `reload` state is removed.
+2. **Partial payment:** option (a). The draft now has `placed[period] = { orderId, sig, paid }` (persisted in sessionStorage, cleared by `reset()`). Pay skips paid periods, reuses an unpaid order when its request is unchanged, and cancels and recreates it when the `sig` (JSON of the request) differs. This replaces the old `useRef` pair and the cancel-on-create-failure step. Orders created before a later failure are kept and reused on the next try. Deviation: a period that was already paid is never recreated, even if the user then changed the plan.
+3. **Plan length vs schedule:** `build()` takes the preset and calls `setPreset` + `setSchedule` together after `previewSchedule` succeeds. A `buildId` ref drops stale responses and stale errors. The server still doesn't check the slot count against the preset; that stays a follow-up ticket.
+4. **Back from Delivery:** Add-ons pushes `/order/delivery` when signed in, else `/order/account`. Account uses `router.replace` after login or register.
+5. **Wrong email:** `Use a different email` (improvised copy) shows when `stage !== "email"`. It resets the stage and clears the password and the error.
+6. **Stale draft:** the Plan early return also needs `startDate >= minDate`, so an outdated draft is rebuilt from `minDate`.
+7. **Pricing (B3):** no code change. Existing orders keep their stored totals until a slot is skipped or edited. The recalculation then uses the meals-only discount base, so the total can move by the add-on part of the discount. Say this in the PR description and don't claim the totals are frozen.
+8. **Success page:** `reset()` runs only once the order has loaded. The redirect timer is unchanged.
+9. **a11y:** Plan rows have `role="group"` with `aria-label={label}`, and the Remove button has `aria-label="Remove <label>"`. Account puts `autoFocus` on the first field of each stage (Email, Full name, Password for existing users).
+10. **DishCard:** padding is now `p-1.5`.
+11. **Dead code removed:** `datesBetween` and `formatSkippedRange` in `lib/format.ts`, and the `checkout` gate message in `app/auth/page.tsx`.
+
+Verification: API `npm run build` OK and `npx jest` 262/262; web `npm run build` and `npm run lint` clean. No browser run: Playwright isn't installed in the repo.

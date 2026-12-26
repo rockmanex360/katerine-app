@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/layout/Container";
 
 const GATE_MESSAGES: Record<string, string> = {
-  checkout: "Sign in to check out your order.",
   orders: "Sign in to see your orders.",
   addresses: "Sign in to manage addresses.",
 };

@@ -54,6 +54,30 @@ describe('PricingService', () => {
     expect(result.subtotalMinor).toBe(1000000);
   });
 
+  it('discounts meals only, not add-ons', () => {
+    const result = service.calculate(
+      [
+        {
+          isSkipped: false,
+          mealSelections: [
+            {
+              menuItemPriceMinor: 4690000,
+              quantity: 1,
+              addons: [{ priceMinor: 1200000 }],
+            },
+          ],
+        },
+      ],
+      5,
+    );
+    // meals 4690000 * 5% = 234500; subtotal 5890000
+    expect(result).toEqual({
+      subtotalMinor: 5890000,
+      discountMinor: 234500,
+      totalMinor: 5655500,
+    });
+  });
+
   it('floors the discount instead of rounding', () => {
     const result = service.calculate(
       [

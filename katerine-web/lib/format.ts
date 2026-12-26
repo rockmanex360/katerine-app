@@ -107,26 +107,6 @@ export function snapWeekendToMonday(dateKey: string): string {
   return dateKey;
 }
 
-/** Every date strictly between two date keys (exclusive), in order. */
-export function datesBetween(startKey: string, endKey: string): string[] {
-  const dates: string[] = [];
-  let cursor = addDays(startKey, 1);
-  while (cursor < endKey) {
-    dates.push(cursor);
-    cursor = addDays(cursor, 1);
-  }
-  return dates;
-}
-
-/** "SAT 25 – SUN 26 JUL" style label for a skipped date range (weekend or holiday gap). */
-export function formatSkippedRange(dates: string[]): string {
-  if (dates.length === 0) return "";
-  const first = dateChipParts(dates[0]);
-  const last = dateChipParts(dates[dates.length - 1]);
-  if (dates.length === 1) return `${first.dow} ${first.day} ${first.month}`;
-  return `${first.dow} ${first.day} – ${last.dow} ${last.day} ${last.month}`;
-}
-
 /** yyyy-mm-dd for the given date, in UTC (matches the backend's date-key convention). */
 export function toDateKey(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -141,4 +121,37 @@ export function addDays(dateKey: string, days: number): string {
   const { utcDate } = toUtcParts(dateKey);
   utcDate.setUTCDate(utcDate.getUTCDate() + days);
   return toDateKey(utcDate);
+}
+
+const DOW_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DOW_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "Mon 4" */
+export function formatDayShort(dateInput: string): string {
+  const { d, utcDate } = toUtcParts(dateInput);
+  return `${DOW_SHORT[utcDate.getUTCDay()]} ${d}`;
+}
+
+/** "Mon 4 Jan" */
+export function formatDayMonth(dateInput: string): string {
+  const { utcDate } = toUtcParts(dateInput);
+  return `${formatDayShort(dateInput)} ${MONTH[utcDate.getUTCMonth()]}`;
+}
+
+/** "Monday" */
+export function formatWeekday(dateInput: string): string {
+  return DOW_LONG[toUtcParts(dateInput).utcDate.getUTCDay()];
+}
+
+/** "Mon 4 – Fri 8 Jan", or "Mon 28 Dec – Fri 8 Jan" across months. */
+export function formatDateRange(from: string, to: string): string {
+  const a = toUtcParts(from);
+  const b = toUtcParts(to);
+  const left = a.m === b.m && a.y === b.y ? formatDayShort(from) : formatDayMonth(from);
+  return `${left} – ${formatDayMonth(to)}`;
+}
+
+/** "−Rp 23.450" (U+2212 minus). */
+export function formatDiscount(priceMinor: number): string {
+  return "\u2212" + formatCurrency(priceMinor);
 }

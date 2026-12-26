@@ -35,7 +35,7 @@ export function Header() {
           <span className="font-display flex h-8 w-8 items-center justify-center rounded-segment bg-brand text-base font-extrabold text-canvas">
             K
           </span>
-          <span className="font-display text-[19px] font-extrabold text-ink">Katerine</span>
+          <span className="font-display text-[19px] font-bold text-ink">Katerine</span>
         </Link>
 
         <nav aria-label="Main" className="mr-auto hidden h-full items-stretch gap-[26px] md:flex">
@@ -80,9 +80,9 @@ export function Header() {
           ) : (
             <Link
               href="/auth"
-              className="flex min-h-11 items-center rounded-pill px-3 text-sm font-semibold text-brand"
+              className="flex min-h-11 items-center rounded-pill px-3 text-sm font-semibold text-ink"
             >
-              Log in
+              Sign in
             </Link>
           )}
           <button

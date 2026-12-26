@@ -83,7 +83,11 @@
     "items": [
       { "id": "addon_egg", "name": "Extra Egg", "priceMinor": 600000, "category": "TOPPING", "isAvailable": true },
       { "id": "addon_rice", "name": "Extra Rice", "priceMinor": 800000, "category": "SIDE", "isAvailable": true },
-      { "id": "addon_dessert", "name": "Dessert Cup", "priceMinor": 1000000, "category": "DESSERT", "isAvailable": true }
+      { "id": "addon_dessert", "name": "Dessert Cup", "priceMinor": 1000000, "category": "DESSERT", "isAvailable": true },
+      { "id": "addon_iced_lemon_tea", "name": "Iced Lemon Tea", "priceMinor": 1200000, "category": "DRINK", "isAvailable": true },
+      { "id": "addon_orange_juice", "name": "Fresh Orange Juice", "priceMinor": 1800000, "category": "DRINK", "isAvailable": true },
+      { "id": "addon_mineral_water", "name": "Mineral Water", "priceMinor": 600000, "category": "DRINK", "isAvailable": true },
+      { "id": "addon_jasmine_tea", "name": "Iced Jasmine Tea", "priceMinor": 1000000, "category": "DRINK", "isAvailable": true }
     ]
   },
 

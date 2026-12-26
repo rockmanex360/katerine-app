@@ -7,10 +7,10 @@ import { TextInput } from "@/components/ui/TextInput";
 import { createAddress, deleteAddress } from "@/lib/api/addresses";
 import type { Address } from "@/lib/types";
 
-const DEFAULT_CITY = "Jakarta Selatan";
-const DEFAULT_POSTAL_CODE = "12730";
-const DEFAULT_LAT = -6.2607;
-const DEFAULT_LNG = 106.8133;
+export const DEFAULT_CITY = "Jakarta Selatan";
+export const DEFAULT_POSTAL_CODE = "12730";
+export const DEFAULT_LAT = -6.2607;
+export const DEFAULT_LNG = 106.8133;
 
 interface SavedAddressesProps {
   addresses: Address[];

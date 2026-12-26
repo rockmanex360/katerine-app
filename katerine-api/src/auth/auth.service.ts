@@ -36,12 +36,21 @@ export class AuthService {
           email: dto.email,
           name: dto.name,
           passwordHash,
+          phone: dto.phone,
           companyId: company?.id,
         },
       });
     });
 
     return this.buildResponse(user);
+  }
+
+  async checkEmail(email: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    return { exists: !!user };
   }
 
   async login(dto: LoginDto) {

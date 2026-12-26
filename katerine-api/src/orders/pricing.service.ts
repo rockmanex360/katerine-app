@@ -15,11 +15,23 @@ export class PricingService {
     slots: SlotInput[],
     discountPercent: number,
   ): { subtotalMinor: number; discountMinor: number; totalMinor: number } {
-    const subtotalMinor = slots
-      .filter((slot) => !slot.isSkipped)
-      .reduce((slotSum, slot) => slotSum + this.slotTotal(slot), 0);
+    const active = slots.filter((slot) => !slot.isSkipped);
+    const subtotalMinor = active.reduce(
+      (slotSum, slot) => slotSum + this.slotTotal(slot),
+      0,
+    );
+    // The plan discount applies to meals only, never to add-ons.
+    const mealsMinor = active.reduce(
+      (sum, slot) =>
+        sum +
+        slot.mealSelections.reduce(
+          (s, sel) => s + sel.menuItemPriceMinor * sel.quantity,
+          0,
+        ),
+      0,
+    );
 
-    const discountMinor = Math.floor((subtotalMinor * discountPercent) / 100);
+    const discountMinor = Math.floor((mealsMinor * discountPercent) / 100);
     const totalMinor = subtotalMinor - discountMinor;
 
     return { subtotalMinor, discountMinor, totalMinor };

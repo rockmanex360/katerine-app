@@ -1,72 +1,140 @@
-import type { Addon, CreateOrderRequest, DeliveryWindow, MenuItem, OrderMode } from "@/lib/types";
-import type { OrderSlot } from "@/store/orderStore";
+import {
+  trackKey,
+  type OrderState,
+  type Period,
+  type Person,
+  type TrackKey,
+} from "@/store/orderStore";
+import type { Addon, CreateOrderRequest, MenuItem } from "@/lib/types";
 
-export interface EstimatedTotal {
+type Draft = Pick<OrderState, "people" | "dates" | "picks" | "sameAsFirst" | "addons">;
+
+export interface Track {
+  key: TrackKey;
+  person: Person;
+  period: Period;
+  /** "Person 1 · Dinner" */
+  label: string;
+}
+
+const PERIODS: Period[] = ["LUNCH", "DINNER"];
+export const periodLabel = (p: Period) => (p === "LUNCH" ? "Lunch" : "Dinner");
+
+/** One per (person, period): person order, Lunch before Dinner. */
+export function tracks(people: Person[]): Track[] {
+  return people.flatMap((person) =>
+    PERIODS.filter((p) => person.periods.includes(p)).map((period) => ({
+      key: trackKey(person.id, period),
+      person,
+      period,
+      label: `${person.label} · ${periodLabel(period)}`,
+    })),
+  );
+}
+
+export const periodsInUse = (people: Person[]): Period[] =>
+  PERIODS.filter((p) => people.some((x) => x.periods.includes(p)));
+
+export const planValid = (d: Pick<Draft, "people" | "dates">) =>
+  d.dates.length > 0 && d.people.every((p) => p.periods.length > 0);
+
+const rawPicks = (d: Draft, key: TrackKey) => d.picks[key] ?? d.dates.map(() => null);
+
+/** Person 1's track for the same period, if this track mirrors it. */
+export function mirrorSource(d: Draft, t: Track): TrackKey | null {
+  const first = d.people[0];
+  if (t.person.id === first.id || !first.periods.includes(t.period)) return null;
+  return d.sameAsFirst[t.key] === false ? null : trackKey(first.id, t.period);
+}
+
+/** Read-time mirroring: no copy, so editing Person 1 updates everyone mirrored. */
+export function effectivePicks(d: Draft, t: Track): (string | null)[] {
+  return rawPicks(d, mirrorSource(d, t) ?? t.key);
+}
+
+/** Empty days across the tracks that are picked by hand. */
+export function remaining(d: Draft): number {
+  return tracks(d.people)
+    .filter((t) => !mirrorSource(d, t))
+    .reduce((sum, t) => sum + rawPicks(d, t.key).filter((v) => v === null).length, 0);
+}
+
+export const allTracksFull = (d: Draft) => d.dates.length > 0 && remaining(d) === 0;
+
+export interface Estimate {
+  mealCount: number;
+  mealsMinor: number;
+  addonsMinor: number;
   subtotalMinor: number;
   discountMinor: number;
   totalMinor: number;
-  activeSlotCount: number;
-  mealCount: number;
+}
+
+/** Display estimate only; mirrors PricingService (discount on meals only). The server total is the truth. */
+export function estimate(
+  d: Draft,
+  discountPercent: number,
+  menuById: Map<string, MenuItem>,
+  addonById: Map<string, Addon>,
+): Estimate {
+  let mealCount = 0;
+  let mealsMinor = 0;
+  for (const t of tracks(d.people)) {
+    for (const id of effectivePicks(d, t)) {
+      if (!id) continue;
+      mealCount += 1;
+      mealsMinor += menuById.get(id)?.priceMinor ?? 0;
+    }
+  }
+  let addonsMinor = 0;
+  for (const p of d.people) {
+    for (const id of d.addons[p.id] ?? []) addonsMinor += (addonById.get(id)?.priceMinor ?? 0) * d.dates.length;
+  }
+  const discountMinor = Math.floor((mealsMinor * discountPercent) / 100);
+  return {
+    mealCount,
+    mealsMinor,
+    addonsMinor,
+    subtotalMinor: mealsMinor + addonsMinor,
+    discountMinor,
+    totalMinor: mealsMinor + addonsMinor - discountMinor,
+  };
+}
+
+/** Meals total for one track, as shown in the tray and the per-person summary. */
+export function trackTotal(d: Draft, t: Track, menuById: Map<string, MenuItem>): number {
+  return effectivePicks(d, t).reduce<number>((sum, id) => sum + (id ? (menuById.get(id)?.priceMinor ?? 0) : 0), 0);
 }
 
 /**
- * Client-side display estimate only — mirrors PricingService.calculate() so the
- * builder/summary can show a live number, but the authoritative total always
- * comes from the server at POST /api/orders.
+ * One order per meal period in use (an order has a single period). Add-ons ride on each
+ * person's first meal of the day: Lunch if they have it, else Dinner.
  */
-export function estimateTotal(
-  slots: OrderSlot[],
-  menuById: Map<string, MenuItem>,
-  addonById: Map<string, Addon>,
-  discountPercent: number,
-): EstimatedTotal {
-  const activeSlots = slots.filter((slot) => !slot.isSkipped);
-
-  let subtotalMinor = 0;
-  let mealCount = 0;
-  for (const slot of activeSlots) {
-    for (const sel of slot.selections) {
-      const menuPrice = menuById.get(sel.menuItemId)?.priceMinor ?? 0;
-      const addonsTotal = sel.addonIds.reduce(
-        (sum, id) => sum + (addonById.get(id)?.priceMinor ?? 0),
-        0,
-      );
-      subtotalMinor += (menuPrice + addonsTotal) * sel.quantity;
-      mealCount += sel.quantity;
-    }
-  }
-
-  const discountMinor = Math.floor((subtotalMinor * discountPercent) / 100);
-  return {
-    subtotalMinor,
-    discountMinor,
-    totalMinor: subtotalMinor - discountMinor,
-    activeSlotCount: activeSlots.length,
-    mealCount,
-  };
-}
-
-export function toCreateOrderRequest(
-  mode: OrderMode,
-  presetId: string | null,
-  slots: OrderSlot[],
-  deliveryAddressId: string,
-  deliveryWindow: DeliveryWindow,
-): CreateOrderRequest {
-  return {
-    mode,
-    presetId: presetId ?? undefined,
-    deliveryAddressId,
-    deliveryWindow,
-    deliverySlots: slots.map((slot) => ({
-      deliveryDate: slot.deliveryDate,
-      isSkipped: slot.isSkipped,
-      mealSelections: slot.selections.map((s) => ({
-        personLabel: mode === "BULK" ? undefined : s.personLabel,
-        quantity: s.quantity,
-        menuItemId: s.menuItemId,
-        addonIds: s.addonIds,
-      })),
-    })),
-  };
+export function toCreateOrderRequests(
+  d: Draft & Pick<OrderState, "presetId" | "deliveryAddressId" | "windows">,
+): CreateOrderRequest[] {
+  const all = tracks(d.people);
+  return periodsInUse(d.people).flatMap((period) => {
+    const window = d.windows[period];
+    if (!window || !d.deliveryAddressId) return [];
+    const mine = all.filter((t) => t.period === period);
+    return [
+      {
+        mode: "SUBSCRIPTION" as const,
+        mealPeriod: period,
+        presetId: d.presetId ?? undefined,
+        deliveryAddressId: d.deliveryAddressId,
+        deliveryWindow: window,
+        deliverySlots: d.dates.map((deliveryDate, i) => ({
+          deliveryDate,
+          mealSelections: mine.map((t) => ({
+            personLabel: t.person.label,
+            quantity: 1,
+            menuItemId: effectivePicks(d, t)[i] ?? "",
+            addonIds: t.person.periods[0] === period ? (d.addons[t.person.id] ?? []) : [],
+          })),
+        })),
+      },
+    ];
+  });
 }
