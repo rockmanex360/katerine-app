@@ -9,6 +9,9 @@ import { formatCurrency } from "@/lib/format";
 import { CUISINES, GOALS } from "@/lib/menuFilters";
 import type { MenuItem } from "@/lib/types";
 
+const PILL =
+  "rounded-control px-2 py-1 text-[12px] leading-none font-semibold text-ink tabular-nums ring-1 ring-white/50 backdrop-blur-sm";
+
 const TONES = ["clay", "mist", "sand", "fog", "oat", "linen"] as const;
 
 interface MenuCardProps {
@@ -24,6 +27,7 @@ export const MenuCard = forwardRef<HTMLElement, MenuCardProps>(function MenuCard
 
   return (
     <article ref={ref} tabIndex={-1} className="flex flex-col gap-3 rounded-card outline-offset-4 max-sm:gap-2.5">
+      <div className="relative">
       <Photo
         src={item.imageUrl}
         srcSet={item.imageSrcSet}
@@ -39,6 +43,21 @@ export const MenuCard = forwardRef<HTMLElement, MenuCardProps>(function MenuCard
           />
         }
       />
+      {item.caloriesKcal > 0 && (
+        <>
+          <div className="pointer-events-none absolute top-2.5 left-2.5 flex w-fit flex-col items-start gap-1" aria-hidden="true">
+            <span className={`${PILL} bg-white/85`}>{item.caloriesKcal} kcal</span>
+            {item.proteinG > 0 && <span className={`${PILL} bg-white/70`}>{item.proteinG} g protein</span>}
+            {item.carbsG > 0 && <span className={`${PILL} bg-white/70`}>{item.carbsG} g carbs</span>}
+          </div>
+          <span className="sr-only">
+            {[`${item.caloriesKcal} kcal`, item.proteinG > 0 && `${item.proteinG} g protein`, item.carbsG > 0 && `${item.carbsG} g carbs`]
+              .filter(Boolean)
+              .join(", ")}
+          </span>
+        </>
+      )}
+      </div>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
         <h2 className="font-sans text-[16px] leading-[1.35] font-semibold tracking-normal text-ink [word-spacing:normal] max-sm:text-[14.5px]">
           {item.name}
@@ -60,11 +79,6 @@ export const MenuCard = forwardRef<HTMLElement, MenuCardProps>(function MenuCard
             ))}
           </div>
         )
-      )}
-      {item.caloriesKcal > 0 && (
-        <p className="text-[12.5px] leading-[1.5] text-ink-muted tabular-nums">
-          {item.caloriesKcal} kcal · {item.proteinG} g protein · {item.carbsG} g carbs · {item.fatG} g fat
-        </p>
       )}
     </article>
   );
