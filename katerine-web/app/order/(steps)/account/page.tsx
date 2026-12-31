@@ -73,7 +73,7 @@ export default function AccountPage() {
             autoFocus
             type="email"
             required
-            autoComplete="email"
+            autoComplete="off"
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -108,7 +108,7 @@ export default function AccountPage() {
             type="password"
             required
             minLength={stage === "new" ? 8 : undefined}
-            autoComplete={stage === "new" ? "new-password" : "current-password"}
+            autoComplete="new-password"
             placeholder={stage === "new" ? "At least 8 characters" : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}

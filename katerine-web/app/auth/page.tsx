@@ -81,11 +81,12 @@ function AuthForm() {
           onChange={(v) => setMode(v as "login" | "register")}
         />
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="flex flex-col gap-4">
           {mode === "register" && (
             <div className="flex flex-col gap-1.5">
               <Label>Full name</Label>
               <TextInput
+                autoComplete="off"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Sari Wijaya"
@@ -97,6 +98,7 @@ function AuthForm() {
             <Label>Email</Label>
             <TextInput
               type="email"
+              autoComplete="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.com"
@@ -107,6 +109,7 @@ function AuthForm() {
             <Label>Password</Label>
             <TextInput
               type="password"
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
