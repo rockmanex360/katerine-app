@@ -1,208 +1,190 @@
 import { create } from "zustand";
-import type { DeliveryWindow, MenuItem, OrderMode } from "@/lib/types";
+import { createJSONStorage, persist } from "zustand/middleware";
+import type { DeliveryWindow, MealPeriod } from "@/lib/types";
 
-export interface OrderPersonSelection {
+export type Period = MealPeriod;
+export type TrackKey = `${string}:${Period}`;
+export type PaymentMethod = "QRIS" | "BANK" | "CARD";
+
+export interface Person {
   id: string;
-  personLabel: string;
-  menuItemId: string;
-  addonIds: string[];
-  /** Always 1 for SUBSCRIPTION rows; the editable pack count for BULK's single row. */
-  quantity: number;
+  label: string;
+  periods: Period[];
 }
 
-export interface OrderSlot {
-  deliveryDate: string;
-  isSkipped: boolean;
-  selections: OrderPersonSelection[];
-}
+export const trackKey = (personId: string, period: Period): TrackKey => `${personId}:${period}`;
+const periodOf = (key: TrackKey) => key.split(":")[1] as Period;
 
-const DEFAULT_PEOPLE_PER_DAY = 2;
-export const MIN_BULK_QUANTITY = 20;
+const relabel = (people: Person[]): Person[] => people.map((p, i) => ({ ...p, label: `Person ${i + 1}` }));
+const blank = (n: number): (string | null)[] => Array.from({ length: n }, () => null);
 
-function makeSelection(
-  index: number,
-  mains: MenuItem[],
-  overrides: Partial<OrderPersonSelection> = {},
-): OrderPersonSelection {
-  const rotated = mains.length > 0 ? mains[index % mains.length] : undefined;
-  return {
-    id: crypto.randomUUID(),
-    personLabel: `Person ${index + 1}`,
-    menuItemId: rotated?.id ?? "",
-    addonIds: [],
-    quantity: 1,
-    ...overrides,
-  };
-}
-
-interface OrderState {
-  mode: OrderMode;
+interface OrderDraft {
   presetId: string | null;
-  presetDiscountPercent: number;
+  discountPercent: number;
   startDate: string | null;
+  /** From preview-schedule; its length is the plan length. */
+  dates: string[];
+  people: Person[];
+  /** menuItemId per delivery date, per (person, period). */
+  picks: Record<string, (string | null)[]>;
+  /** Only read for people after the first. Missing means on. */
+  sameAsFirst: Record<string, boolean>;
+  /** personId -> add-on ids, applied on every delivery day. */
+  addons: Record<string, string[]>;
   deliveryAddressId: string | null;
-  deliveryWindow: DeliveryWindow | null;
-  slots: OrderSlot[];
+  windows: Partial<Record<Period, DeliveryWindow>>;
+  paymentMethod: PaymentMethod;
+  /** Orders already created at Pay, per meal period, so a retry never duplicates them. `sig` is the request they were made from. */
+  placed: Partial<Record<Period, { orderId: string; sig: string; paid: boolean }>>;
+}
 
-  setPreset: (presetId: string, mode: OrderMode, discountPercent: number) => void;
-  setStartDate: (date: string) => void;
-  /** Builds fresh slots from preview-schedule's dates, seeding default people/meal from `mains`. */
-  initSlots: (dates: string[], mains: MenuItem[]) => void;
-  toggleSkip: (slotIndex: number) => void;
-  addPerson: (slotIndex: number, mains: MenuItem[]) => void;
-  removePerson: (slotIndex: number, selectionId: string) => void;
-  updatePersonLabel: (slotIndex: number, selectionId: string, label: string) => void;
-  updatePersonMeal: (slotIndex: number, selectionId: string, menuItemId: string) => void;
-  randomizeMeal: (slotIndex: number, selectionId: string, mains: MenuItem[]) => void;
-  toggleAddon: (slotIndex: number, selectionId: string, addonId: string) => void;
-  setBulkQuantity: (quantity: number) => void;
-  setDeliveryAddressId: (id: string) => void;
-  setDeliveryWindow: (window: DeliveryWindow) => void;
+interface OrderActions {
+  setPreset: (presetId: string, discountPercent: number) => void;
+  setSchedule: (startDate: string, dates: string[]) => void;
+  addPerson: () => void;
+  removePerson: (personId: string) => void;
+  togglePeriod: (personId: string, period: Period) => void;
+  /** Puts the dish on the first empty day. */
+  addPick: (track: TrackKey, menuItemId: string) => void;
+  clearPick: (track: TrackKey, index: number) => void;
+  /** Fills the empty days with random dishes from `pool`. */
+  fillRandom: (track: TrackKey, pool: string[]) => void;
+  setSameAsFirst: (track: TrackKey, on: boolean) => void;
+  toggleAddon: (personId: string, addonId: string) => void;
+  clearAddons: () => void;
+  setAddress: (id: string) => void;
+  setWindow: (period: Period, window: DeliveryWindow) => void;
+  setPaymentMethod: (method: PaymentMethod) => void;
+  setPlaced: (period: Period, entry: OrderDraft["placed"][Period]) => void;
   reset: () => void;
 }
 
-const initialState = {
-  mode: "SUBSCRIPTION" as OrderMode,
-  presetId: null as string | null,
-  presetDiscountPercent: 0,
-  startDate: null as string | null,
-  deliveryAddressId: null as string | null,
-  deliveryWindow: null as DeliveryWindow | null,
-  slots: [] as OrderSlot[],
+const initial: OrderDraft = {
+  presetId: null,
+  discountPercent: 0,
+  startDate: null,
+  dates: [],
+  people: [{ id: "p1", label: "Person 1", periods: ["DINNER"] }],
+  picks: {},
+  sameAsFirst: {},
+  addons: {},
+  deliveryAddressId: null,
+  windows: {},
+  paymentMethod: "QRIS",
+  placed: {},
 };
 
-export const useOrderStore = create<OrderState>((set) => ({
-  ...initialState,
+export const useOrderStore = create<OrderDraft & OrderActions>()(
+  persist(
+    (set) => ({
+      ...initial,
 
-  setPreset: (presetId, mode, discountPercent) =>
-    set({ presetId, mode, presetDiscountPercent: discountPercent, slots: [], startDate: null }),
+      // A different plan length changes the schedule, so the dates are rebuilt by the caller.
+      setPreset: (presetId, discountPercent) => set({ presetId, discountPercent }),
 
-  setStartDate: (date) => set({ startDate: date }),
+      setSchedule: (startDate, dates) =>
+        set((s) => ({
+          startDate,
+          dates,
+          picks: Object.fromEntries(
+            Object.entries(s.picks).map(([k, arr]) => [k, [...arr, ...blank(dates.length)].slice(0, dates.length)]),
+          ),
+        })),
 
-  initSlots: (dates, mains) =>
-    set((state) => ({
-      slots: dates.map((deliveryDate) =>
-        state.mode === "BULK"
-          ? {
-              deliveryDate,
-              isSkipped: false,
-              selections: [makeSelection(0, mains, { personLabel: "", quantity: MIN_BULK_QUANTITY })],
-            }
-          : {
-              deliveryDate,
-              isSkipped: false,
-              selections: Array.from({ length: DEFAULT_PEOPLE_PER_DAY }, (_, i) =>
-                makeSelection(i, mains),
-              ),
-            },
-      ),
-    })),
-
-  toggleSkip: (slotIndex) =>
-    set((state) => ({
-      slots: state.slots.map((slot, i) =>
-        i === slotIndex ? { ...slot, isSkipped: !slot.isSkipped } : slot,
-      ),
-    })),
-
-  addPerson: (slotIndex, mains) =>
-    set((state) => ({
-      slots: state.slots.map((slot, i) =>
-        i === slotIndex
-          ? { ...slot, selections: [...slot.selections, makeSelection(slot.selections.length, mains)] }
-          : slot,
-      ),
-    })),
-
-  removePerson: (slotIndex, selectionId) =>
-    set((state) => ({
-      slots: state.slots.map((slot, i) =>
-        i === slotIndex
-          ? { ...slot, selections: slot.selections.filter((s) => s.id !== selectionId) }
-          : slot,
-      ),
-    })),
-
-  updatePersonLabel: (slotIndex, selectionId, label) =>
-    set((state) => ({
-      slots: state.slots.map((slot, i) =>
-        i === slotIndex
-          ? {
-              ...slot,
-              selections: slot.selections.map((s) =>
-                s.id === selectionId ? { ...s, personLabel: label } : s,
-              ),
-            }
-          : slot,
-      ),
-    })),
-
-  updatePersonMeal: (slotIndex, selectionId, menuItemId) =>
-    set((state) => ({
-      slots: state.slots.map((slot, i) =>
-        i === slotIndex
-          ? {
-              ...slot,
-              selections: slot.selections.map((s) =>
-                s.id === selectionId ? { ...s, menuItemId } : s,
-              ),
-            }
-          : slot,
-      ),
-    })),
-
-  randomizeMeal: (slotIndex, selectionId, mains) =>
-    set((state) => {
-      if (mains.length === 0) return state;
-      return {
-        slots: state.slots.map((slot, i) =>
-          i === slotIndex
-            ? {
-                ...slot,
-                selections: slot.selections.map((s) => {
-                  if (s.id !== selectionId) return s;
-                  const choices = mains.filter((m) => m.id !== s.menuItemId);
-                  const pool = choices.length > 0 ? choices : mains;
-                  const pick = pool[Math.floor(Math.random() * pool.length)];
-                  return { ...s, menuItemId: pick.id };
-                }),
-              }
-            : slot,
+      addPerson: () =>
+        set((s) =>
+          s.people.length >= 6
+            ? s
+            : { people: relabel([...s.people, { id: crypto.randomUUID(), label: "", periods: ["DINNER"] }]) },
         ),
-      };
+
+      removePerson: (personId) =>
+        set((s) => {
+          if (s.people.length < 2 || s.people[0].id === personId) return s;
+          const keep = (k: string) => !k.startsWith(`${personId}:`);
+          return {
+            people: relabel(s.people.filter((p) => p.id !== personId)),
+            picks: Object.fromEntries(Object.entries(s.picks).filter(([k]) => keep(k))),
+            sameAsFirst: Object.fromEntries(Object.entries(s.sameAsFirst).filter(([k]) => keep(k))),
+            addons: Object.fromEntries(Object.entries(s.addons).filter(([k]) => k !== personId)),
+          };
+        }),
+
+      togglePeriod: (personId, period) =>
+        set((s) => ({
+          people: s.people.map((p) =>
+            p.id !== personId
+              ? p
+              : {
+                  ...p,
+                  periods: p.periods.includes(period)
+                    ? p.periods.filter((x) => x !== period)
+                    : (["LUNCH", "DINNER"] as Period[]).filter((x) => x === period || p.periods.includes(x)),
+                },
+          ),
+        })),
+
+      addPick: (track, menuItemId) =>
+        set((s) => {
+          const arr = [...(s.picks[track] ?? blank(s.dates.length))];
+          const at = arr.indexOf(null);
+          if (at < 0) return s;
+          arr[at] = menuItemId;
+          return { picks: { ...s.picks, [track]: arr } };
+        }),
+
+      clearPick: (track, index) =>
+        set((s) => {
+          const arr = [...(s.picks[track] ?? blank(s.dates.length))];
+          arr[index] = null;
+          return { picks: { ...s.picks, [track]: arr } };
+        }),
+
+      fillRandom: (track, pool) =>
+        set((s) => {
+          if (pool.length === 0) return s;
+          const arr = (s.picks[track] ?? blank(s.dates.length)).map(
+            (v) => v ?? pool[Math.floor(Math.random() * pool.length)],
+          );
+          return { picks: { ...s.picks, [track]: arr } };
+        }),
+
+      setSameAsFirst: (track, on) =>
+        set((s) => {
+          if (on) return { sameAsFirst: { ...s.sameAsFirst, [track]: true } };
+          // Off starts from a copy of Person 1's current picks.
+          const firstTrack = trackKey(s.people[0].id, periodOf(track));
+          return {
+            sameAsFirst: { ...s.sameAsFirst, [track]: false },
+            picks: { ...s.picks, [track]: [...(s.picks[firstTrack] ?? blank(s.dates.length))] },
+          };
+        }),
+
+      toggleAddon: (personId, addonId) =>
+        set((s) => {
+          const cur = s.addons[personId] ?? [];
+          return {
+            addons: {
+              ...s.addons,
+              [personId]: cur.includes(addonId) ? cur.filter((id) => id !== addonId) : [...cur, addonId],
+            },
+          };
+        }),
+
+      clearAddons: () => set({ addons: {} }),
+      setAddress: (id) => set({ deliveryAddressId: id }),
+      setWindow: (period, window) => set((s) => ({ windows: { ...s.windows, [period]: window } })),
+      setPaymentMethod: (paymentMethod) => set({ paymentMethod }),
+      setPlaced: (period, entry) => set((s) => ({ placed: { ...s.placed, [period]: entry } })),
+      reset: () => set(initial),
     }),
+    {
+      name: "katerine-order-draft",
+      storage: createJSONStorage(() => sessionStorage),
+      // Rehydrated by the order layout after mount, so the server and first client render agree.
+      skipHydration: true,
+    },
+  ),
+);
 
-  toggleAddon: (slotIndex, selectionId, addonId) =>
-    set((state) => ({
-      slots: state.slots.map((slot, i) =>
-        i === slotIndex
-          ? {
-              ...slot,
-              selections: slot.selections.map((s) =>
-                s.id === selectionId
-                  ? {
-                      ...s,
-                      addonIds: s.addonIds.includes(addonId)
-                        ? s.addonIds.filter((id) => id !== addonId)
-                        : [...s.addonIds, addonId],
-                    }
-                  : s,
-              ),
-            }
-          : slot,
-      ),
-    })),
-
-  setBulkQuantity: (quantity) =>
-    set((state) => ({
-      slots: state.slots.map((slot) => ({
-        ...slot,
-        selections: slot.selections.map((s, i) => (i === 0 ? { ...s, quantity } : s)),
-      })),
-    })),
-
-  setDeliveryAddressId: (id) => set({ deliveryAddressId: id }),
-  setDeliveryWindow: (window) => set({ deliveryWindow: window }),
-
-  reset: () => set(initialState),
-}));
+export type OrderState = OrderDraft & OrderActions;
