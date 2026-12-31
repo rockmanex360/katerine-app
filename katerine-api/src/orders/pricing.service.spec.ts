@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { PricingService } from './pricing.service';
 
 describe('PricingService', () => {
@@ -86,5 +87,38 @@ describe('PricingService', () => {
       totalMinor: 9_500_000_000,
     });
     expect(result.subtotalMinor).toBeGreaterThan(2 ** 31 - 1);
+  });
+
+  describe('totals a JSON number cannot hold exactly', () => {
+    const one = (menuItemPriceMinor: number, quantity: number) => [
+      {
+        isSkipped: false,
+        mealSelections: [{ menuItemPriceMinor, quantity, addons: [] }],
+      },
+    ];
+
+    it('throws a 400, not a plain error, when the subtotal passes 2^53', () => {
+      // Rp 55,000 x 2e9 packs: quantity still fits a 32-bit Int, the total does not.
+      const calc = () => service.calculate(one(5_500_000, 2_000_000_000), 0);
+      expect(calc).toThrow(BadRequestException);
+      expect(calc).toThrow('Order total is too large');
+    });
+
+    it('throws when the subtotal is safe but subtotal x percent is not', () => {
+      // 5e15 is below 2^53, but 5e15 x 5 would make the floored discount inexact.
+      expect(Number.isSafeInteger(5e15)).toBe(true);
+      expect(() => service.calculate(one(5e15, 1), 5)).toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('still accepts the same subtotal when no discount multiplies it', () => {
+      expect(service.calculate(one(5e15, 1), 0).totalMinor).toBe(5e15);
+    });
+
+    it('accepts Rp 100 million, far below the ceiling', () => {
+      const result = service.calculate(one(500_000_000, 20), 0);
+      expect(result.totalMinor).toBe(10_000_000_000);
+    });
   });
 });
