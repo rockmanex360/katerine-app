@@ -1,4 +1,5 @@
 import { useAuthStore } from "@/store/authStore";
+import { useOrderStore } from "@/store/orderStore";
 
 export class ApiError extends Error {
   status: number;
@@ -36,16 +37,22 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
-  if (!anonymous) {
-    const token = useAuthStore.getState().token;
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-  }
+  const token = anonymous ? null : useAuthStore.getState().token;
+  if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const res = await fetch(`/api${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
+  // An expired or revoked session: sign out so the auth guards send the user to sign in.
+  // Only when this request carried the token that is still current, so a stale request can't end a new session.
+  // The order draft is per tab, so clear it too (same as the Header's Sign out) or the next user inherits it.
+  if (res.status === 401 && token && useAuthStore.getState().token === token) {
+    useOrderStore.getState().reset();
+    useAuthStore.getState().logout();
+  }
 
   const json = (await res.json().catch(() => null)) as
     | ApiEnvelopeOk<T>

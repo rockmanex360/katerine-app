@@ -51,6 +51,7 @@ model User {
   email        String    @unique
   name         String
   passwordHash String
+  phone        String?
   role         Role      @default(CUSTOMER)
   companyId    String?
   company      Company?  @relation(fields: [companyId], references: [id])
@@ -181,9 +182,9 @@ model Order {
   status            OrderStatus    @default(PENDING_PAYMENT)
   planStatus        PlanStatus     @default(ACTIVE)
   currency          String         @default("IDR")
-  subtotalMinor     BigInt
-  discountMinor     BigInt         @default(0)
-  totalMinor        BigInt
+  subtotalMinor     Int
+  discountMinor     Int            @default(0)
+  totalMinor        Int
   slots             DeliverySlot[]
   statusEvents      StatusEvent[]
   createdAt         DateTime       @default(now())

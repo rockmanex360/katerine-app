@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/layout/Container";
 
 const GATE_MESSAGES: Record<string, string> = {
-  checkout: "Sign in to check out your order.",
   orders: "Sign in to see your orders.",
   addresses: "Sign in to manage addresses.",
 };
@@ -124,7 +123,7 @@ function AuthForm() {
         </form>
 
         <p className="text-center text-[11.5px] text-ink-muted">
-          Session is kept in memory, not localStorage.
+          You stay signed in on this device.
         </p>
       </Card>
     </Container>

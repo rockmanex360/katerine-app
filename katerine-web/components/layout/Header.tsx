@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
+import { useOrderStore } from "@/store/orderStore";
 import { Avatar } from "@/components/ui/Avatar";
 import { Icon } from "@/components/ui/Icon";
 import { cx } from "@/lib/cx";
@@ -21,7 +22,12 @@ function isActive(pathname: string, href: string) {
 export function Header() {
   const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
-  const logout = useAuthStore((s) => s.logout);
+  const authLogout = useAuthStore((s) => s.logout);
+  // The draft (picks, placed orders) is per tab, not per user: clear it so the next sign-in starts clean.
+  const logout = () => {
+    useOrderStore.getState().reset();
+    authLogout();
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const firstName = user?.name.trim().split(/\s+/)[0];
 
@@ -35,7 +41,7 @@ export function Header() {
           <span className="font-display flex h-8 w-8 items-center justify-center rounded-segment bg-brand text-base font-extrabold text-canvas">
             K
           </span>
-          <span className="font-display text-[19px] font-extrabold text-ink">Katerine</span>
+          <span className="font-display text-[19px] font-bold text-ink">Katerine</span>
         </Link>
 
         <nav aria-label="Main" className="mr-auto hidden h-full items-stretch gap-[26px] md:flex">
@@ -80,9 +86,9 @@ export function Header() {
           ) : (
             <Link
               href="/auth"
-              className="flex min-h-11 items-center rounded-pill px-3 text-sm font-semibold text-brand"
+              className="flex min-h-11 items-center rounded-pill px-3 text-sm font-semibold text-ink"
             >
-              Log in
+              Sign in
             </Link>
           )}
           <button

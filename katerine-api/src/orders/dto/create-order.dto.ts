@@ -1,6 +1,5 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
@@ -9,20 +8,10 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { MealPeriod, OrderMode, PlanGoal } from '@prisma/client';
-
-// Sanity bounds on request size. The real guard on money is PricingService
-// (it rejects any total a JSON number cannot hold exactly); these keep absurd
-// input out earlier and the error message about the field that is wrong.
-// 10,000 packs per selection: about 3x the 3,125-pack bulk order used to verify
-// KAT-41, and the minimum bulk size is only 20. Raise it if a real event needs more.
-export const MAX_QUANTITY_PER_SELECTION = 10_000;
-// 100 slots: a 20-day plan with lunch and dinner is about 40, so 2.5x headroom.
-export const MAX_SLOTS_PER_ORDER = 100;
 
 export class DeliveryWindowDto {
   @IsString()
@@ -39,7 +28,6 @@ export class CreateSelectionDto {
 
   @IsInt()
   @Min(1)
-  @Max(MAX_QUANTITY_PER_SELECTION)
   quantity!: number;
 
   @IsString()
@@ -89,7 +77,6 @@ export class CreateOrderDto {
   deliveryWindow!: DeliveryWindowDto;
 
   @ArrayNotEmpty()
-  @ArrayMaxSize(MAX_SLOTS_PER_ORDER)
   @ValidateNested({ each: true })
   @Type(() => CreateSlotDto)
   deliverySlots!: CreateSlotDto[];

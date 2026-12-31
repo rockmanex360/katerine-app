@@ -9,10 +9,11 @@ export function useRequireAuth(reason: string) {
   const router = useRouter();
   const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
+  const hydrated = useAuthStore((s) => s.hydrated);
 
   useEffect(() => {
-    if (!user) router.replace(`/auth?next=${encodeURIComponent(pathname)}&reason=${reason}`);
-  }, [user, router, pathname, reason]);
+    if (hydrated && !user) router.replace(`/auth?next=${encodeURIComponent(pathname)}&reason=${reason}`);
+  }, [hydrated, user, router, pathname, reason]);
 
   return user;
 }

@@ -74,7 +74,25 @@ export class OrdersService {
     if (dto.presetId && !preset)
       throw new NotFoundException('Batch preset not found');
 
+    // The discount is only earned by the plan it belongs to.
+    if (preset && dto.deliverySlots.length !== preset.workingDays)
+      throw new BadRequestException(
+        `${preset.label} needs exactly ${preset.workingDays} delivery days, got ${dto.deliverySlots.length}`,
+      );
+
     const deliverySlots = await this.fillPicks(dto);
+    if (preset) {
+      const short = deliverySlots.findIndex(
+        (s) =>
+          !s.isSkipped &&
+          s.mealSelections.reduce((n, sel) => n + sel.quantity, 0) <
+            preset.minPacksPerSlot,
+      );
+      if (short >= 0)
+        throw new BadRequestException(
+          `slots[${short}]: ${preset.label} needs at least ${preset.minPacksPerSlot} packs per delivery day`,
+        );
+    }
     const { menuItemMap, addonMap } = await this.loadCatalog(deliverySlots);
 
     const rules = await this.cutoff.load();
