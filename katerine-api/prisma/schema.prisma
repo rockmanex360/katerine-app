@@ -181,9 +181,9 @@ model Order {
   status            OrderStatus    @default(PENDING_PAYMENT)
   planStatus        PlanStatus     @default(ACTIVE)
   currency          String         @default("IDR")
-  subtotalMinor     Int
-  discountMinor     Int            @default(0)
-  totalMinor        Int
+  subtotalMinor     BigInt
+  discountMinor     BigInt         @default(0)
+  totalMinor        BigInt
   slots             DeliverySlot[]
   statusEvents      StatusEvent[]
   createdAt         DateTime       @default(now())
