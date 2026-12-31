@@ -5,6 +5,7 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
+import { bigintsToNumbers } from '../bigint-to-number';
 import { withImageUrls } from '../images/image-urls';
 
 export interface ApiResponse<T> {
@@ -21,9 +22,13 @@ export class ResponseInterceptor<T> implements NestInterceptor<
     _ctx: ExecutionContext,
     next: CallHandler<T>,
   ): Observable<ApiResponse<T>> {
-    // Menu items leave the API here, so this is where their photo URLs are added.
-    return next
-      .handle()
-      .pipe(map((data) => ({ success: true, data: withImageUrls(data) as T })));
+    // Everything leaves the API here: photo URLs are added to menu items, and
+    // BigInt money columns become plain numbers so the contract is unchanged.
+    return next.handle().pipe(
+      map((data) => ({
+        success: true,
+        data: withImageUrls(bigintsToNumbers(data)) as T,
+      })),
+    );
   }
 }

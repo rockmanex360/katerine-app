@@ -288,6 +288,22 @@ describe('OrdersService status guards', () => {
       });
     });
 
+    it('rejects an edit that pushes the total past 2^53, before any write', async () => {
+      prisma.order.findUnique.mockResolvedValue(order('CONFIRMED'));
+      prisma.menuItem.findMany.mockResolvedValue([
+        { id: 'm1', priceMinor: 5_500_000 },
+      ]);
+      await expect(
+        service.editSlot(user, 'o1', 's1', {
+          mealSelections: [
+            { quantity: 2_000_000_000, menuItemId: 'm1', addonIds: [] },
+          ],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.order.updateMany).not.toHaveBeenCalled();
+    });
+
     it('records nothing when the slot status does not change', async () => {
       prisma.order.findUnique.mockResolvedValue(order('CONFIRMED'));
       await service.editSlot(user, 'o1', 's1', { isSkipped: false });
@@ -762,6 +778,22 @@ describe('OrdersService status guards', () => {
           toStatus: 'PENDING_PAYMENT',
         },
       });
+    });
+
+    it('rejects a total past 2^53 with a 400 and writes nothing', async () => {
+      prisma.menuItem.findMany.mockResolvedValue([
+        { id: 'm1', priceMinor: 5_500_000 },
+      ]);
+      const huge = {
+        ...slot('2030-01-01'),
+        mealSelections: [
+          { quantity: 2_000_000_000, menuItemId: 'm1', addonIds: [] },
+        ],
+      };
+      await expect(service.create(user, dto([huge]))).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.order.create).not.toHaveBeenCalled();
     });
 
     it('stores the chosen meal period and plan goal', async () => {

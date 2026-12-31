@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 export interface SlotInput {
   isSkipped: boolean;
@@ -21,6 +21,18 @@ export class PricingService {
 
     const discountMinor = Math.floor((subtotalMinor * discountPercent) / 100);
     const totalMinor = subtotalMinor - discountMinor;
+
+    // Order amounts are BIGINT in the database but plain numbers in the API, so
+    // nothing above 2^53 may be stored: it could not be read back. The product
+    // subtotal * percent is the widest value computed above, so it has to stay
+    // exact too, or the floored discount would be silently off.
+    const amounts = [subtotalMinor, discountMinor, totalMinor];
+    if (
+      !amounts.every(Number.isSafeInteger) ||
+      subtotalMinor * discountPercent > Number.MAX_SAFE_INTEGER
+    ) {
+      throw new BadRequestException('Order total is too large');
+    }
 
     return { subtotalMinor, discountMinor, totalMinor };
   }
